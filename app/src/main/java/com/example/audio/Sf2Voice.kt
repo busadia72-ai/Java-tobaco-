@@ -55,8 +55,13 @@ class Sf2Voice(private val sampleRate: Int) {
     private var targetPressure = 0.3f
     private var smoothPressure = 0.3f
     private var phaseVib = 0.0
+    private var ctrlCountdown = 0
+    private var cachedStep = 1.0
+    private var cachedF = 0.3f
+    private var cachedQ = 0.8f
+    private var cachedRelCoef = 0.999f
 
-    // Resonant 1-pole / SVF filter state
+    // Resonant SVF filter state
     private var lp = 0f
     private var bp = 0f
 
@@ -137,6 +142,10 @@ class Sf2Voice(private val sampleRate: Int) {
         this.isActive = pcmData.size > 4
         this.lp = 0f
         this.bp = 0f
+        this.ctrlCountdown = 0
+        this.cachedStep = this.baseStep
+        this.cachedQ = (1f - this.zoneRes * 0.82f).coerceIn(0.18f, 1f)
+        this.cachedRelCoef = exp((-1f / sampleRate * 4.6f) / this.relSec.coerceAtLeast(0.01f))
     }
 
     fun updateExpression(bendNorm: Float, slide: Float, pressure: Float, bendRangeSt: Float) {
@@ -196,7 +205,8 @@ class Sf2Voice(private val sampleRate: Int) {
             }
             Stage.SUSTAIN -> env += (susLevel - env) * 0.002f
             Stage.RELEASE -> {
-                env *= exp((-dt * 4.6f) / effRel.coerceAtLeast(0.01f))
+                val coef = if (fastPanicRel) exp((-dt * 4.6f) / 0.012f) else cachedRelCoef
+                env *= coef
                 if (env < 0.0007f) {
                     stopClean(outPair)
                     return
@@ -212,11 +222,21 @@ class Sf2Voice(private val sampleRate: Int) {
         smoothSlide += (targetSlide - smoothSlide) * 0.008f
         smoothPressure += (targetPressure - smoothPressure) * 0.006f
 
-        phaseVib = (phaseVib + 5.3 / sampleRate) % 1.0
-        val vibDepth = smoothPressure * smoothPressure * 0.012f
-        val vibMul = 1.0 + vibDepth * sin(2.0 * PI * phaseVib)
-        val bendSemis = smoothBendNorm * mpeBendRangeSt + modPitchSemis
-        val step = baseStep * 2.0.pow(bendSemis / 12.0) * vibMul
+        // Update transcendental math only every 16 samples (~2.75kHz) — zipper-free & 16x faster!
+        if (ctrlCountdown <= 0) {
+            ctrlCountdown = 16
+            phaseVib = (phaseVib + 5.3 * 16.0 / sampleRate) % 1.0
+            val vibDepth = smoothPressure * smoothPressure * 0.012f
+            val vibMul = 1.0 + vibDepth * fastSinUnit(phaseVib)
+            val bendSemis = smoothBendNorm * mpeBendRangeSt + modPitchSemis
+            cachedStep = baseStep * 2.0.pow(bendSemis / 12.0) * vibMul
+
+            val slideOffset = (smoothSlide - 0.5f) * 0.65f + cutoffOffsetNorm
+            val cutoffHz = (zoneCutoffHz * 2f.pow(slideOffset * 3.5f)).coerceIn(140f, 16500f)
+            cachedF = (2f * sin(PI * cutoffHz / sampleRate).toFloat()).coerceIn(0.01f, 0.88f)
+        } else {
+            ctrlCountdown--
+        }
 
         val i0 = pos.toInt()
         if (i0 >= data.size - 1) {
@@ -225,11 +245,11 @@ class Sf2Voice(private val sampleRate: Int) {
         }
         val i1 = (i0 + 1).coerceAtMost(data.size - 1)
         val frac = (pos - i0).toFloat()
-        val s0 = data[i0] / 32768f
-        val s1 = data[i1] / 32768f
+        val s0 = data[i0] * (1f / 32768f)
+        val s1 = data[i1] * (1f / 32768f)
         val raw = s0 + (s1 - s0) * frac
 
-        pos += step
+        pos += cachedStep
         if (loopMode == 1 || (loopMode == 3 && stage != Stage.RELEASE)) {
             if (pos >= loopEnd) {
                 val loopLen = (loopEnd - loopStart).coerceAtLeast(1)
@@ -240,14 +260,9 @@ class Sf2Voice(private val sampleRate: Int) {
             return
         }
 
-        // Per-voice MPE Y-axis filter sculpting blended with SF2 zone cutoff
-        val slideOffset = (smoothSlide - 0.5f) * 0.65f + cutoffOffsetNorm
-        val cutoffHz = (zoneCutoffHz * 2f.pow(slideOffset * 3.5f)).coerceIn(140f, 16500f)
-        val f = (2f * sin(PI * cutoffHz / sampleRate).toFloat()).coerceIn(0.01f, 0.88f)
-        val q = (1f - zoneRes * 0.82f).coerceIn(0.18f, 1f)
-        val hp = raw - lp - q * bp
-        bp = clampFinite(bp + f * hp, -3f, 3f)
-        lp = clampFinite(lp + f * bp, -3f, 3f)
+        val hp = raw - lp - cachedQ * bp
+        bp = clampFinite(bp + cachedF * hp, -3f, 3f)
+        lp = clampFinite(lp + cachedF * bp, -3f, 3f)
 
         val amp = env * velocity * zoneGain * (0.88f + smoothPressure * 0.22f)
         val gL = (1f - pan).coerceIn(0.2f, 1.3f) * 0.78f

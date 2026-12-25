@@ -1,0 +1,1676 @@
+<!DOCTYPE html>
+<html lang="ar" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0C0D10">
+<title>Scars Synth — Web MPE &amp; SF2 Studio</title>
+<style>
+  :root {
+    --bg: #0C0D10;
+    --deck: #14171D;
+    --well: #0E1015;
+    --bezel: #272C36;
+    --text: #ECEFF4;
+    --muted: #8B93A3;
+    --amber: #FF8C42;
+    --amber-dim: rgba(255, 140, 66, 0.16);
+    --cyan: #5CC8D7;
+    --cyan-dim: rgba(92, 200, 215, 0.16);
+    --crimson: #E05A6D;
+    --crimson-dim: rgba(224, 90, 109, 0.18);
+    --emerald: #47C98E;
+    --violet: #9B7EDE;
+    --radius: 12px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Arabic", sans-serif;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg); color: var(--text);
+    font-family: var(--sans);
+    min-height: 100dvh;
+    overflow-x: hidden;
+    overscroll-behavior: none;
+  }
+
+  .app {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: max(10px, env(safe-area-inset-top)) 12px max(18px, env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  /* Header Bar */
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: var(--deck);
+    border: 1px solid var(--bezel);
+    border-radius: var(--radius);
+    padding: 8px 12px;
+  }
+  .brand {
+    display: flex; align-items: center; gap: 10px;
+  }
+  .brand-dot {
+    width: 11px; height: 11px; border-radius: 50%;
+    background: var(--amber);
+    box-shadow: 0 0 10px var(--amber);
+    flex-shrink: 0;
+  }
+  .brand h1 {
+    margin: 0; font-size: 15px; font-weight: 800; letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .brand small {
+    display: block; font-size: 10px; color: var(--muted); font-family: var(--mono);
+  }
+  .header-actions {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  }
+
+  .pill {
+    font-family: var(--mono);
+    font-size: 11px; font-weight: 700;
+    padding: 5px 9px;
+    border-radius: 8px;
+    border: 1px solid var(--bezel);
+    background: var(--well);
+    color: var(--muted);
+    cursor: pointer;
+    min-height: 36px;
+    display: inline-flex; align-items: center; gap: 5px;
+    transition: border-color .12s, background .12s, color .12s;
+    user-select: none;
+  }
+  .pill:hover { border-color: #3D4555; color: var(--text); }
+  .pill.active {
+    background: var(--amber-dim); border-color: var(--amber); color: var(--amber);
+  }
+  .pill.cyan.active {
+    background: var(--cyan-dim); border-color: var(--cyan); color: var(--cyan);
+  }
+  .pill.eco.active {
+    background: rgba(71, 201, 142, 0.16); border-color: var(--emerald); color: var(--emerald);
+  }
+  .pill.panic {
+    background: var(--crimson-dim); border-color: var(--crimson); color: var(--crimson);
+  }
+  .pill.panic:active { background: var(--crimson); color: #fff; }
+  .pill.start-audio {
+    background: var(--amber); border-color: var(--amber); color: #111; font-weight: 800;
+  }
+
+  .badge-stat {
+    font-family: var(--mono); font-size: 10px; color: var(--muted);
+    padding: 4px 8px; border-radius: 6px; background: var(--well);
+    border: 1px solid var(--bezel); white-space: nowrap;
+  }
+  .badge-stat strong { color: var(--cyan); }
+
+  /* Card Panels */
+  .card {
+    background: var(--deck);
+    border: 1px solid var(--bezel);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .card-head {
+    display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 6px;
+  }
+  .card-title {
+    font-size: 11px; font-weight: 700; letter-spacing: 0.1em;
+    text-transform: uppercase; color: var(--muted);
+    font-family: var(--mono);
+  }
+
+  /* Main Grid Layout */
+  .top-grid {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    gap: 10px;
+  }
+  @media (max-width: 820px) {
+    .top-grid { grid-template-columns: 1fr; }
+  }
+
+  /* Scope */
+  #scope {
+    width: 100%; height: 68px;
+    background: var(--well);
+    border: 1px solid var(--bezel);
+    border-radius: 8px;
+    display: block;
+  }
+
+  /* Selects & Controls */
+  .row {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  }
+  select, input[type="range"] {
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+  select {
+    background: var(--well);
+    color: var(--text);
+    border: 1px solid var(--bezel);
+    border-radius: 8px;
+    padding: 6px 8px;
+    min-height: 36px;
+    max-width: 100%;
+  }
+  .seg {
+    display: inline-flex;
+    background: var(--well);
+    border: 1px solid var(--bezel);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .seg button {
+    border: 0; background: transparent; color: var(--muted);
+    font-family: var(--mono); font-size: 11px; font-weight: 700;
+    padding: 7px 11px; cursor: pointer; min-height: 36px;
+  }
+  .seg button.active {
+    background: var(--cyan-dim); color: var(--cyan);
+  }
+  .seg.amber button.active {
+    background: var(--amber-dim); color: var(--amber);
+  }
+
+  /* MPE Grid */
+  .mpe-wrap {
+    position: relative;
+    width: 100%;
+    height: min(44vh, 340px);
+    min-height: 230px;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid var(--bezel);
+    background: var(--well);
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #mpeCanvas {
+    width: 100%; height: 100%; display: block;
+    touch-action: none;
+    cursor: crosshair;
+  }
+  .mpe-hint {
+    display: flex; justify-content: space-between; align-items: center;
+    flex-wrap: wrap; gap: 6px;
+    font-family: var(--mono); font-size: 10px; color: var(--muted);
+  }
+  .mpe-readout {
+    color: var(--cyan); font-weight: 700;
+  }
+
+  /* Knobs / Sliders */
+  .sliders {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+    gap: 8px;
+  }
+  .slider-box {
+    background: var(--well);
+    border: 1px solid var(--bezel);
+    border-radius: 8px;
+    padding: 6px 8px;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .slider-label {
+    display: flex; justify-content: space-between;
+    font-family: var(--mono); font-size: 10px; color: var(--muted);
+  }
+  .slider-label span:last-child { color: var(--amber); font-weight: 700; }
+  input[type="range"] {
+    -webkit-appearance: none; appearance: none;
+    width: 100%; height: 6px; border-radius: 3px;
+    background: #1F242E; outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 18px; height: 18px; border-radius: 50%;
+    background: var(--amber); border: 2px solid #14171D;
+    cursor: pointer;
+  }
+  input[type="range"].cyan::-webkit-slider-thumb {
+    background: var(--cyan);
+  }
+
+  /* Performance FX Deck */
+  .fx-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 6px;
+  }
+  @media (max-width: 720px) {
+    .fx-grid { grid-template-columns: repeat(3, 1fr); }
+  }
+  .fx-btn {
+    border: 1px solid var(--bezel);
+    background: var(--well);
+    color: var(--text);
+    border-radius: 9px;
+    padding: 10px 6px;
+    min-height: 46px;
+    font-family: var(--mono); font-size: 10px; font-weight: 700;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    touch-action: manipulation;
+    user-select: none;
+    transition: all .1s;
+  }
+  .fx-btn.active {
+    background: var(--amber-dim);
+    border-color: var(--amber);
+    color: var(--amber);
+    box-shadow: inset 0 0 12px rgba(255,140,66,0.22);
+  }
+  .fx-btn.alt.active {
+    background: var(--cyan-dim);
+    border-color: var(--cyan);
+    color: var(--cyan);
+  }
+
+  /* Mod Matrix */
+  .mod-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+  }
+  @media (max-width: 680px) {
+    .mod-grid { grid-template-columns: 1fr; }
+  }
+  .mod-slot {
+    display: flex; align-items: center; gap: 5px;
+    background: var(--well);
+    border: 1px solid var(--bezel);
+    border-radius: 8px;
+    padding: 5px 7px;
+  }
+  .mod-led {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: #2C323E; flex-shrink: 0;
+  }
+  .mod-slot select { min-height: 30px; padding: 3px 5px; font-size: 10px; flex: 1; }
+  .mod-slot input[type="range"] { width: 64px; flex-shrink: 0; }
+
+  /* SF2 Rack */
+  .sf2-status {
+    font-family: var(--mono); font-size: 10px; color: var(--muted);
+    background: var(--well); border: 1px solid var(--bezel);
+    border-radius: 8px; padding: 6px 9px;
+    display: flex; justify-content: space-between; align-items: center;
+    flex-wrap: wrap; gap: 6px;
+  }
+  .sf2-status strong { color: var(--emerald); }
+  .sf2-status.err strong { color: var(--crimson); }
+  .file-label {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: var(--cyan-dim); border: 1px solid var(--cyan);
+    color: var(--cyan); font-family: var(--mono); font-size: 11px; font-weight: 700;
+    padding: 6px 10px; border-radius: 8px; cursor: pointer; min-height: 36px;
+  }
+  .file-label input { display: none; }
+
+  footer {
+    text-align: center;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    padding-top: 2px;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Header -->
+  <header>
+    <div class="brand">
+      <div class="brand-dot" id="audioDot"></div>
+      <div>
+        <h1>Scars Synth Web</h1>
+        <small>Badlab Scars • Maqam MPE • Streaming SF2 (Offline Ready)</small>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="pill start-audio" id="btnStartAudio">START AUDIO</button>
+      <span class="badge-stat">VOICES: <strong id="statVoices">0</strong></span>
+      <span class="badge-stat">CACHE: <strong id="statCache">0 MB</strong></span>
+      <button class="pill eco" id="btnEco" title="Low-CPU Mode for weaker phones">ECO</button>
+      <button class="pill cyan" id="btnFib" title="Fibonacci Golden-Ratio Timing">FIB φ</button>
+      <button class="pill panic" id="btnPanic">PANIC</button>
+    </div>
+  </header>
+
+  <!-- Engine / SF2 + Scope Row -->
+  <div class="top-grid">
+    <section class="card">
+      <div class="card-head">
+        <span class="card-title">Sound Engine &amp; Huge-File SF2 Streamer</span>
+        <div class="seg" id="engineSeg">
+          <button data-mode="SYNTH" class="active">SYNTH</button>
+          <button data-mode="SF2">SF2</button>
+          <button data-mode="LAYER">LAYER</button>
+        </div>
+      </div>
+      <div class="row">
+        <select id="patchSelect" title="Factory Synth Patch"></select>
+        <label class="file-label">+ LOAD .SF2
+          <input type="file" id="sf2Input" accept=".sf2,.SF2">
+        </label>
+        <select id="sf2PresetSelect" disabled style="min-width:150px;flex:1;">
+          <option>No SF2 loaded</option>
+        </select>
+      </div>
+      <div class="sf2-status" id="sf2Status">
+        <span>SF2: <strong id="sf2Name">Ready (lazy File.slice streaming — handles 1GB+ files)</strong></span>
+        <span id="sf2Meta">0 presets • 0 MB RAM</span>
+      </div>
+      <div class="slider-box">
+        <div class="slider-label"><span>SF2 LAYER MIX</span><span id="valSf2Mix">65%</span></div>
+        <input type="range" class="cyan" id="rngSf2Mix" min="0" max="1" step="0.01" value="0.65">
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <span class="card-title">Phosphor Output &amp; Maqam Scale</span>
+        <span class="badge-stat" id="detectBadge">DETECT: <strong>—</strong></span>
+      </div>
+      <canvas id="scope" width="480" height="68"></canvas>
+      <div class="row">
+        <select id="maqamSelect" style="flex:1;min-width:130px;"></select>
+        <select id="rootSelect" style="width:66px;"></select>
+        <button class="pill" id="btnOctDown">−</button>
+        <span class="badge-stat">OCT <strong id="statOct">3</strong></span>
+        <button class="pill" id="btnOctUp">+</button>
+        <button class="pill cyan" id="btnBend">±12st</button>
+        <button class="pill" id="btnDetect">DETECT</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- 4x4 Multi-Touch MPE Playing Grid -->
+  <section class="card">
+    <div class="card-head">
+      <span class="card-title">Abu Sanj / Labdon 4×4 Multi-Touch MPE Grid</span>
+      <span class="mpe-readout" id="mpeReadout">X: 0.00st • Y: 50% • Z: 0%</span>
+    </div>
+    <div class="mpe-wrap">
+      <canvas id="mpeCanvas"></canvas>
+    </div>
+    <div class="mpe-hint">
+      <span>Drag X = Pitch Bend (One-Euro smoothed) • Drag Y = CC74 Filter • Hold/Drift = Vibrato Bloom</span>
+      <span>PC Keys: A S D F G H J K L ;</span>
+    </div>
+  </section>
+
+  <!-- Synth Sculpture Controls -->
+  <section class="card">
+    <div class="card-head">
+      <span class="card-title">Badlab Scars Voice &amp; Space</span>
+    </div>
+    <div class="sliders">
+      <div class="slider-box">
+        <div class="slider-label"><span>CUTOFF</span><span id="valCutoff">68%</span></div>
+        <input type="range" id="rngCutoff" min="0.06" max="0.98" step="0.01" value="0.68">
+      </div>
+      <div class="slider-box">
+        <div class="slider-label"><span>RESONANCE</span><span id="valRes">22%</span></div>
+        <input type="range" id="rngRes" min="0" max="0.82" step="0.01" value="0.22">
+      </div>
+      <div class="slider-box">
+        <div class="slider-label"><span>PIANO / PAD</span><span id="valPiano">72%</span></div>
+        <input type="range" id="rngPiano" min="0" max="1" step="0.01" value="0.72">
+      </div>
+      <div class="slider-box">
+        <div class="slider-label"><span>DETUNE</span><span id="valDetune">34%</span></div>
+        <input type="range" id="rngDetune" min="0" max="1" step="0.01" value="0.34">
+      </div>
+      <div class="slider-box">
+        <div class="slider-label"><span>ATTACK</span><span id="valAtk">0.03s</span></div>
+        <input type="range" id="rngAtk" min="0.005" max="1.2" step="0.005" value="0.03">
+      </div>
+      <div class="slider-box">
+        <div class="slider-label"><span>RELEASE</span><span id="valRel">0.75s</span></div>
+        <input type="range" id="rngRel" min="0.05" max="3.2" step="0.02" value="0.75">
+      </div>
+      <div class="slider-box">
+        <div class="slider-label"><span>REVERB</span><span id="valRev">38%</span></div>
+        <input type="range" class="cyan" id="rngRev" min="0" max="0.95" step="0.01" value="0.38">
+      </div>
+      <div class="slider-box">
+        <div class="slider-label"><span>DELAY</span><span id="valDelay">24%</span></div>
+        <input type="range" class="cyan" id="rngDelay" min="0" max="0.85" step="0.01" value="0.24">
+      </div>
+      <div class="slider-box">
+        <div class="slider-label"><span>SCAR DRIVE</span><span id="valDrive">18%</span></div>
+        <input type="range" id="rngDrive" min="0" max="1" step="0.01" value="0.18">
+      </div>
+      <div class="slider-box">
+        <div class="slider-label"><span>MASTER</span><span id="valMaster">80%</span></div>
+        <input type="range" id="rngMaster" min="0" max="1" step="0.01" value="0.80">
+      </div>
+    </div>
+  </section>
+
+  <!-- Performance FX + Mod Matrix -->
+  <div class="top-grid">
+    <section class="card">
+      <div class="card-head">
+        <span class="card-title">Performance FX Deck (Toggle / Hold)</span>
+      </div>
+      <div class="fx-grid" id="fxGrid">
+        <button class="fx-btn" data-fx="tapeStop">TAPE<br>STOP</button>
+        <button class="fx-btn alt" data-fx="lightsOut">LIGHTS<br>OUT</button>
+        <button class="fx-btn" data-fx="walkie">WALKIE<br>BAND</button>
+        <button class="fx-btn alt" data-fx="freeze">FREEZE<br>SPACE</button>
+        <button class="fx-btn" data-fx="echoThrow">ECHO<br>THROW</button>
+        <button class="fx-btn alt" data-fx="gated">GATED<br>CHOP</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <span class="card-title">4-Slot Control-Rate Mod Matrix</span>
+      </div>
+      <div class="mod-grid" id="modGrid"></div>
+    </section>
+  </div>
+
+  <footer>
+    Scars Synth Standalone Web Edition • Zero External Dependencies • Works Offline &amp; on GitHub Pages
+  </footer>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ================= 1. MAQAM / TABOO' SCALES (15 Exact Microtonal Scales) ================= */
+  const MAQAMS = [
+    { id:'rast', name:'Rast — الرست', cents:[0,200,350,500,700,900,1050], lbl:['DO','RE','MI½♭','FA','SOL','LA','SI½♭'] },
+    { id:'bayati', name:'Bayati — البياتي', cents:[0,150,300,500,700,800,1000], lbl:['RE','MI½♭','FA','SOL','LA','SI♭','DO'] },
+    { id:'hijaz', name:'Hijaz — الحجاز', cents:[0,100,400,500,700,800,1100], lbl:['I','♭II','III','IV','V','♭VI','VII'] },
+    { id:'sahli', name:'Sahli — الساحلي', cents:[0,200,350,500,700,850,1000], lbl:['I','II','III½♭','IV','V','VI½♭','♭VII'] },
+    { id:'raml_maya', name:'Raml Maya — رمل الماية', cents:[0,150,300,500,700,900,1000], lbl:['I','II½♭','♭III','IV','V','VI','♭VII'] },
+    { id:'mazmoum', name:'Mazmoum — المزموم', cents:[0,200,400,500,700,900,1050], lbl:['I','II','III','IV','V','VI','VII½♭'] },
+    { id:'saba', name:'Saba — الصبا', cents:[0,150,300,400,700,800,1000], lbl:['I','II½♭','♭III','♭IV','V','♭VI','♭VII'] },
+    { id:'sikah', name:'Sikah — السيكا', cents:[0,150,350,500,650,850,1000], lbl:['I','II½♭','III½♭','IV','V½♭','VI½♭','♭VII'] },
+    { id:'iraq', name:'Iraq — العراق', cents:[0,150,350,500,650,850,1050], lbl:['I','II½♭','III½♭','IV','V½♭','VI½♭','VII½♭'] },
+    { id:'zidan', name:'Zidan — الزيدان', cents:[0,100,400,500,700,800,1100], lbl:['I','♭II','III','IV','V','♭VI','VII'] },
+    { id:'nikriz', name:'Nikriz — النكريز', cents:[0,200,300,600,700,900,1000], lbl:['I','II','♭III','♯IV','V','VI','♭VII'] },
+    { id:'nahawand', name:'Nahawand — النهاوند', cents:[0,200,300,500,700,800,1100], lbl:['I','II','♭III','IV','V','♭VI','VII'] },
+    { id:'kurd', name:'Kurd — الكرد', cents:[0,100,300,500,700,800,1000], lbl:['I','♭II','♭III','IV','V','♭VI','♭VII'] },
+    { id:'ajam', name:'Ajam — العجم', cents:[0,200,400,500,700,900,1100], lbl:['DO','RE','MI','FA','SOL','LA','SI'] },
+    { id:'chromatic', name:'12-TET — كروماتيك', cents:[0,100,200,300,400,500,600,700,800,900,1000,1100], lbl:['1','♭2','2','♭3','3','4','♭5','5','♭6','6','♭7','7'] }
+  ];
+  const ROOTS = ['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
+  const BEND_RANGES = [2, 12, 24, 48];
+  const FIB_RATIOS = [0.008, 0.013, 0.021, 0.034, 0.055, 0.089, 0.144, 0.233, 0.377, 0.610, 0.987, 1.597, 2.584];
+
+  function snapFibonacci(sec) {
+    let best = FIB_RATIOS[0], minD = Infinity;
+    for (let i = 0; i < FIB_RATIOS.length; i++) {
+      const d = Math.abs(FIB_RATIOS[i] - sec);
+      if (d < minD) { minD = d; best = FIB_RATIOS[i]; }
+    }
+    return best;
+  }
+
+  function midiToFreq(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+  function scaleFloatMidi(scale, rootMidi, deg) {
+    const len = scale.cents.length;
+    const oct = Math.floor(deg / len);
+    const w = ((deg % len) + len) % len;
+    return rootMidi + oct * 12 + scale.cents[w] / 100;
+  }
+
+  /* ================= 2. FACTORY PATCHES ================= */
+  const PATCHES = [
+    { id:'badlab', name:'Badlab Scars (Felt Pad)', piano:0.72, pad:0.65, sub:0.35, detune:0.34, hammer:0.62, cutoff:0.68, res:0.22, atk:0.03, rel:0.75, drive:0.18, rev:0.38, delay:0.24 },
+    { id:'oud', name:'Oud Scars (Eastern Pluck)', piano:0.90, pad:0.26, sub:0.28, detune:0.14, hammer:0.85, cutoff:0.62, res:0.28, atk:0.008, rel:0.42, drive:0.22, rev:0.28, delay:0.20 },
+    { id:'nay', name:'Nay Breath (Airy Flute)', piano:0.22, pad:0.88, sub:0.18, detune:0.46, hammer:0.18, cutoff:0.54, res:0.36, atk:0.16, rel:0.95, drive:0.10, rev:0.52, delay:0.32 },
+    { id:'qanun', name:'Qanun Crystal (Shimmer)', piano:0.95, pad:0.32, sub:0.12, detune:0.58, hammer:0.92, cutoff:0.86, res:0.16, atk:0.005, rel:0.68, drive:0.08, rev:0.44, delay:0.34 },
+    { id:'tape', name:'Stranger Tape (Retro)', piano:0.52, pad:0.80, sub:0.50, detune:0.64, hammer:0.34, cutoff:0.48, res:0.40, atk:0.09, rel:1.35, drive:0.36, rev:0.58, delay:0.42 },
+    { id:'halo', name:'Offworld Halo (Wide Pad)', piano:0.28, pad:0.92, sub:0.42, detune:0.72, hammer:0.15, cutoff:0.60, res:0.30, atk:0.38, rel:1.85, drive:0.14, rev:0.72, delay:0.48 }
+  ];
+
+  /* ================= 3. ONE-EURO FILTER (Jitter-free MPE Touch) ================= */
+  class OneEuro {
+    constructor(minCutoff = 1.6, beta = 0.08, dCutoff = 1.0) {
+      this.minCutoff = minCutoff; this.beta = beta; this.dCutoff = dCutoff;
+      this.xPrev = null; this.dxPrev = 0; this.tPrev = null;
+    }
+    alpha(dt, cutoff) {
+      const tau = 1 / (2 * Math.PI * cutoff);
+      return 1 / (1 + tau / dt);
+    }
+    filter(x, tSec) {
+      if (this.xPrev === null || this.tPrev === null) {
+        this.xPrev = x; this.tPrev = tSec; this.dxPrev = 0; return x;
+      }
+      const dt = Math.max(0.002, Math.min(0.1, tSec - this.tPrev));
+      const dx = (x - this.xPrev) / dt;
+      const aD = this.alpha(dt, this.dCutoff);
+      const edx = aD * dx + (1 - aD) * this.dxPrev;
+      const cutoff = this.minCutoff + this.beta * Math.abs(edx);
+      const a = this.alpha(dt, cutoff);
+      const res = a * x + (1 - a) * this.xPrev;
+      this.xPrev = res; this.dxPrev = edx; this.tPrev = tSec;
+      return res;
+    }
+  }
+
+  /* ================= 4. 24-BIN MAQAM FINGERPRINT DETECTOR ================= */
+  const fingerprint = new Float32Array(24);
+  function recordPitchClass(floatMidi) {
+    const pc = (((floatMidi % 12) + 12) % 12);
+    const bin = Math.round(pc * 2) % 24;
+    fingerprint[bin] += 1.0;
+  }
+  function detectMaqam() {
+    let total = 0;
+    for (let i = 0; i < 24; i++) total += fingerprint[i];
+    if (total < 3) return null;
+    let best = null, bestScore = -1;
+    for (const sc of MAQAMS) {
+      for (let r = 0; r < 12; r++) {
+        let score = 0;
+        const allowed = new Uint8Array(24);
+        for (const c of sc.cents) {
+          const b = Math.round((r * 2) + (c / 50)) % 24;
+          allowed[b] = 1;
+        }
+        for (let i = 0; i < 24; i++) {
+          if (fingerprint[i] > 0) {
+            score += allowed[i] ? fingerprint[i] : -fingerprint[i] * 0.45;
+          }
+        }
+        if (score > bestScore) { bestScore = score; best = { scale: sc, root: r }; }
+      }
+    }
+    return best;
+  }
+
+  /* ================= 5. HUGE-FILE DISK-STREAMING SF2 PARSER (File.slice) ================= */
+  class StreamingSf2Bank {
+    constructor(file) {
+      this.file = file;
+      this.name = file.name;
+      this.smplOffset = 0;
+      this.smplLength = 0;
+      this.presets = [];
+      this.shdr = [];
+      this.cache = new Map(); // sampleIndex -> { data: Float32Array, bytes: number, sr: number }
+      this.cacheBytes = 0;
+      this.maxCacheBytes = 32 * 1024 * 1024; // 32 MB LRU (safe for mobile phones)
+    }
+
+    async readSlice(offset, length) {
+      const end = Math.min(this.file.size, offset + length);
+      if (offset >= this.file.size || end <= offset) return new ArrayBuffer(0);
+      return await this.file.slice(offset, end).arrayBuffer();
+    }
+
+    static readStr(dv, off, len) {
+      let s = '';
+      for (let i = 0; i < len; i++) {
+        const c = dv.getUint8(off + i);
+        if (c === 0) break;
+        s += String.fromCharCode(c);
+      }
+      return s.trim();
+    }
+
+    async parse() {
+      // Read RIFF header (12 bytes)
+      const head = await this.readSlice(0, 12);
+      if (head.byteLength < 12) throw new Error('Invalid SF2 file');
+      const hdv = new DataView(head);
+      const riff = StreamingSf2Bank.readStr(hdv, 0, 4);
+      const sfbk = StreamingSf2Bank.readStr(hdv, 8, 4);
+      if (riff !== 'RIFF' || sfbk !== 'sfbk') throw new Error('Not a SoundFont 2 (RIFF/sfbk)');
+
+      let pos = 12;
+      let pdtaOffset = 0, pdtaSize = 0;
+
+      // Walk ONLY top-level LIST chunks — skips reading gigantic sdta/smpl body!
+      while (pos + 8 <= this.file.size) {
+        const ch = await this.readSlice(pos, 12);
+        if (ch.byteLength < 8) break;
+        const dv = new DataView(ch);
+        const id = StreamingSf2Bank.readStr(dv, 0, 4);
+        const size = dv.getUint32(4, true);
+        if (id === 'LIST' && ch.byteLength >= 12) {
+          const listType = StreamingSf2Bank.readStr(dv, 8, 4);
+          if (listType === 'sdta') {
+            let sp = pos + 12;
+            const send = pos + 8 + size;
+            while (sp + 8 <= send) {
+              const sc = await this.readSlice(sp, 8);
+              if (sc.byteLength < 8) break;
+              const sdv = new DataView(sc);
+              const sid = StreamingSf2Bank.readStr(sdv, 0, 4);
+              const ssz = sdv.getUint32(4, true);
+              if (sid === 'smpl') {
+                this.smplOffset = sp + 8;
+                this.smplLength = ssz;
+              }
+              sp += 8 + ssz + (ssz & 1);
+            }
+          } else if (listType === 'pdta') {
+            pdtaOffset = pos + 12;
+            pdtaSize = size - 4;
+          }
+        }
+        pos += 8 + size + (size & 1);
+        if (size === 0) break;
+      }
+
+      if (!pdtaOffset || !this.smplOffset) throw new Error('Missing pdta or smpl chunk');
+
+      // Read only pdta metadata (typically 20KB–4MB even for a 2GB SoundFont)
+      const pdtaBuf = await this.readSlice(pdtaOffset, pdtaSize);
+      const pdv = new DataView(pdtaBuf);
+      const sub = {};
+      let p = 0;
+      while (p + 8 <= pdtaBuf.byteLength) {
+        const cid = StreamingSf2Bank.readStr(pdv, p, 4);
+        const csz = pdv.getUint32(p + 4, true);
+        sub[cid] = { off: p + 8, len: csz };
+        p += 8 + csz + (csz & 1);
+      }
+
+      const phdr = this._parsePhdr(pdv, sub.phdr);
+      const pbag = this._parseBags(pdv, sub.pbag);
+      const pgen = this._parseGens(pdv, sub.pgen);
+      const inst = this._parseInst(pdv, sub.inst);
+      const ibag = this._parseBags(pdv, sub.ibag);
+      const igen = this._parseGens(pdv, sub.igen);
+      this.shdr = this._parseShdr(pdv, sub.shdr);
+
+      // Build preset zone lookup tables
+      this.presets = [];
+      for (let i = 0; i < phdr.length - 1; i++) {
+        const pr = phdr[i];
+        const nextBag = phdr[i + 1].bagNdx;
+        const zones = [];
+        for (let b = pr.bagNdx; b < nextBag && b < pbag.length - 1; b++) {
+          const g0 = pbag[b], g1 = pbag[b + 1];
+          let instId = -1, keyLo = 0, keyHi = 127;
+          for (let g = g0; g < g1 && g < pgen.length; g++) {
+            const gen = pgen[g];
+            if (gen.oper === 43) { keyLo = gen.uLo; keyHi = gen.uHi; }
+            else if (gen.oper === 41) { instId = gen.u16; }
+          }
+          if (instId >= 0 && instId < inst.length - 1) {
+            const iRec = inst[instId];
+            const iNextBag = inst[instId + 1].bagNdx;
+            for (let ib = iRec.bagNdx; ib < iNextBag && ib < ibag.length - 1; ib++) {
+              const ig0 = ibag[ib], ig1 = ibag[ib + 1];
+              let sampleId = -1, ikLo = 0, ikHi = 127, rootKey = -1, coarse = 0, fine = 0, sampleMode = 0;
+              for (let ig = ig0; ig < ig1 && ig < igen.length; ig++) {
+                const g2 = igen[ig];
+                if (g2.oper === 43) { ikLo = g2.uLo; ikHi = g2.uHi; }
+                else if (g2.oper === 53) { sampleId = g2.u16; }
+                else if (g2.oper === 58) { rootKey = g2.u16; }
+                else if (g2.oper === 51) { coarse = g2.i16; }
+                else if (g2.oper === 52) { fine = g2.i16; }
+                else if (g2.oper === 54) { sampleMode = g2.u16; }
+              }
+              if (sampleId >= 0 && sampleId < this.shdr.length - 1) {
+                const lo = Math.max(keyLo, ikLo);
+                const hi = Math.min(keyHi, ikHi);
+                if (lo <= hi) {
+                  zones.push({ sampleId, keyLo: lo, keyHi: hi, rootKey, coarse, fine, sampleMode });
+                }
+              }
+            }
+          }
+        }
+        if (zones.length > 0) {
+          this.presets.push({ name: pr.name || `Preset ${pr.bank}:${pr.preset}`, bank: pr.bank, preset: pr.preset, zones });
+        }
+      }
+      this.presets.sort((a, b) => (a.bank - b.bank) || (a.preset - b.preset));
+      return this.presets.length;
+    }
+
+    _parsePhdr(dv, c) {
+      const out = []; if (!c) return out;
+      const n = Math.floor(c.len / 38);
+      for (let i = 0; i < n; i++) {
+        const o = c.off + i * 38;
+        out.push({ name: StreamingSf2Bank.readStr(dv, o, 20), preset: dv.getUint16(o+20,true), bank: dv.getUint16(o+22,true), bagNdx: dv.getUint16(o+24,true) });
+      }
+      return out;
+    }
+    _parseInst(dv, c) {
+      const out = []; if (!c) return out;
+      const n = Math.floor(c.len / 22);
+      for (let i = 0; i < n; i++) {
+        const o = c.off + i * 22;
+        out.push({ name: StreamingSf2Bank.readStr(dv, o, 20), bagNdx: dv.getUint16(o+20,true) });
+      }
+      return out;
+    }
+    _parseBags(dv, c) {
+      const out = []; if (!c) return out;
+      const n = Math.floor(c.len / 4);
+      for (let i = 0; i < n; i++) out.push(dv.getUint16(c.off + i * 4, true));
+      return out;
+    }
+    _parseGens(dv, c) {
+      const out = []; if (!c) return out;
+      const n = Math.floor(c.len / 4);
+      for (let i = 0; i < n; i++) {
+        const o = c.off + i * 4;
+        out.push({
+          oper: dv.getUint16(o, true),
+          u16: dv.getUint16(o + 2, true),
+          i16: dv.getInt16(o + 2, true),
+          uLo: dv.getUint8(o + 2),
+          uHi: dv.getUint8(o + 3)
+        });
+      }
+      return out;
+    }
+    _parseShdr(dv, c) {
+      const out = []; if (!c) return out;
+      const n = Math.floor(c.len / 46);
+      for (let i = 0; i < n; i++) {
+        const o = c.off + i * 46;
+        out.push({
+          start: dv.getUint32(o+20, true),
+          end: dv.getUint32(o+24, true),
+          loopStart: dv.getUint32(o+28, true),
+          loopEnd: dv.getUint32(o+32, true),
+          sampleRate: dv.getUint32(o+36, true) || 44100,
+          origPitch: dv.getUint8(o+40),
+          pitchCorr: dv.getInt8(o+41),
+          type: dv.getUint16(o+44, true)
+        });
+      }
+      return out;
+    }
+
+    findZone(presetIdx, midiKey) {
+      const pr = this.presets[presetIdx];
+      if (!pr) return null;
+      for (let i = 0; i < pr.zones.length; i++) {
+        const z = pr.zones[i];
+        if (midiKey >= z.keyLo && midiKey <= z.keyHi) return z;
+      }
+      // Fallback: nearest zone
+      let best = pr.zones[0], bestD = 999;
+      for (const z of pr.zones) {
+        const mid = (z.keyLo + z.keyHi) * 0.5;
+        const d = Math.abs(mid - midiKey);
+        if (d < bestD) { bestD = d; best = z; }
+      }
+      return best;
+    }
+
+    async loadSampleAudioBuffer(audioCtx, sampleId) {
+      if (this.cache.has(sampleId)) {
+        const hit = this.cache.get(sampleId);
+        // Refresh LRU order
+        this.cache.delete(sampleId);
+        this.cache.set(sampleId, hit);
+        return hit;
+      }
+      const sh = this.shdr[sampleId];
+      if (!sh || sh.end <= sh.start) return null;
+      const sampleCount = Math.min(sh.end - sh.start, Math.floor(this.smplLength / 2));
+      if (sampleCount <= 16 || sampleCount > 6_000_000) return null; // safety cap per single sample
+
+      const byteStart = this.smplOffset + sh.start * 2;
+      const raw = await this.readSlice(byteStart, sampleCount * 2);
+      const dv = new DataView(raw);
+      const len = Math.floor(raw.byteLength / 2);
+      const audioBuf = audioCtx.createBuffer(1, len, Math.max(8000, Math.min(96000, sh.sampleRate)));
+      const ch = audioBuf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        ch[i] = dv.getInt16(i * 2, true) * (1 / 32768);
+      }
+      const bytes = len * 4;
+      while (this.cacheBytes + bytes > this.maxCacheBytes && this.cache.size > 0) {
+        const oldestKey = this.cache.keys().next().value;
+        const oldestVal = this.cache.get(oldestKey);
+        this.cacheBytes -= oldestVal.bytes;
+        this.cache.delete(oldestKey);
+      }
+      const entry = { buffer: audioBuf, shdr: sh, bytes };
+      this.cache.set(sampleId, entry);
+      this.cacheBytes += bytes;
+      updateStats();
+      return entry;
+    }
+  }
+
+  /* ================= 6. WEB AUDIO ENGINE ================= */
+  let ctx = null;
+  let masterGain, compNode, driveNode, fxFilter, gateGain, delayNode, delayFb, delayWet, revNode, revWet, analyser;
+  let noiseBuffer = null;
+  let activeVoices = new Map(); // pointerId -> voiceObj
+  let sf2Bank = null;
+  let sf2PresetIdx = 0;
+  let engineMode = 'SYNTH';
+  let ecoMode = false;
+  let fibMode = false;
+  let lfoPhase = 0;
+  let gatePhase = 0;
+  const fxState = { tapeStop:false, lightsOut:false, walkie:false, freeze:false, echoThrow:false, gated:false };
+  let tapeStopMul = 1.0;
+
+  const state = {
+    patchId: 'badlab',
+    maqamIdx: 0,
+    rootPc: 0,
+    octave: 3,
+    bendRange: 12,
+    cutoff: 0.68,
+    res: 0.22,
+    piano: 0.72,
+    pad: 0.65,
+    sub: 0.35,
+    detune: 0.34,
+    hammer: 0.62,
+    atk: 0.03,
+    rel: 0.75,
+    rev: 0.38,
+    delay: 0.24,
+    drive: 0.18,
+    master: 0.80,
+    sf2Mix: 0.65
+  };
+
+  const MOD_SOURCES = ['NONE','LFO','CC74','PRESS','VEL'];
+  const MOD_TARGETS = ['NONE','CUTOFF','RES','PITCH','DELAY'];
+  const modSlots = [
+    { src:'LFO', tgt:'CUTOFF', amt:0.18 },
+    { src:'PRESS', tgt:'CUTOFF', amt:0.25 },
+    { src:'CC74', tgt:'RES', amt:0.15 },
+    { src:'NONE', tgt:'NONE', amt:0.0 }
+  ];
+
+  function makeSaturationCurve(amount) {
+    const k = 1 + amount * 14;
+    const n = 256;
+    const curve = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const x = (i * 2) / n - 1;
+      curve[i] = Math.tanh(x * k) / Math.tanh(k);
+    }
+    return curve;
+  }
+
+  function makeReverbImpulse(duration = 2.6, decay = 2.8) {
+    const sr = ctx.sampleRate;
+    const len = Math.floor(sr * (ecoMode ? 1.4 : duration));
+    const buf = ctx.createBuffer(2, len, sr);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = buf.getChannelData(ch);
+      for (let i = 0; i < len; i++) {
+        const env = Math.pow(1 - i / len, decay);
+        d[i] = (Math.random() * 2 - 1) * env * 0.55;
+      }
+    }
+    return buf;
+  }
+
+  function ensureAudio() {
+    if (ctx) {
+      if (ctx.state === 'suspended') ctx.resume();
+      return ctx;
+    }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    ctx = new AC({ latencyHint: 'interactive' });
+
+    // Pre-generate 0.08s hammer click noise buffer
+    const nLen = Math.floor(ctx.sampleRate * 0.08);
+    noiseBuffer = ctx.createBuffer(1, nLen, ctx.sampleRate);
+    const nd = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < nLen; i++) nd[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.015));
+
+    // Master Chain: Voices -> fxFilter -> drive -> gateGain -> (dry + delay + reverb) -> comp -> analyser -> master -> dest
+    fxFilter = ctx.createBiquadFilter();
+    fxFilter.type = 'lowpass';
+    fxFilter.frequency.value = 18000;
+    fxFilter.Q.value = 0.7;
+
+    driveNode = ctx.createWaveShaper();
+    driveNode.curve = makeSaturationCurve(state.drive);
+    driveNode.oversample = ecoMode ? 'none' : '2x';
+
+    gateGain = ctx.createGain();
+    gateGain.gain.value = 1.0;
+
+    delayNode = ctx.createDelay(1.5);
+    delayNode.delayTime.value = fibMode ? 0.377 : 0.36;
+    delayFb = ctx.createGain();
+    delayFb.gain.value = 0.36;
+    delayWet = ctx.createGain();
+    delayWet.gain.value = state.delay * 0.75;
+
+    revNode = ctx.createConvolver();
+    revNode.buffer = makeReverbImpulse();
+    revWet = ctx.createGain();
+    revWet.gain.value = state.rev * 0.7;
+
+    compNode = ctx.createDynamicsCompressor();
+    compNode.threshold.value = -10;
+    compNode.knee.value = 18;
+    compNode.ratio.value = 6;
+    compNode.attack.value = 0.004;
+    compNode.release.value = 0.14;
+
+    analyser = ctx.createAnalyser();
+    analyser.fftSize = ecoMode ? 256 : 512;
+
+    masterGain = ctx.createGain();
+    masterGain.gain.value = state.master;
+
+    fxFilter.connect(driveNode);
+    driveNode.connect(gateGain);
+    gateGain.connect(compNode);
+
+    gateGain.connect(delayNode);
+    delayNode.connect(delayFb);
+    delayFb.connect(delayNode);
+    delayNode.connect(delayWet);
+    delayWet.connect(compNode);
+
+    gateGain.connect(revNode);
+    revNode.connect(revWet);
+    revWet.connect(compNode);
+
+    compNode.connect(analyser);
+    analyser.connect(masterGain);
+    masterGain.connect(ctx.destination);
+
+    document.getElementById('btnStartAudio').textContent = 'AUDIO ON';
+    document.getElementById('btnStartAudio').classList.remove('start-audio');
+    document.getElementById('btnStartAudio').classList.add('eco', 'active');
+    document.getElementById('audioDot').style.background = 'var(--emerald)';
+    document.getElementById('audioDot').style.boxShadow = '0 0 10px var(--emerald)';
+    return ctx;
+  }
+
+  function cutoffToHz(n) { return Math.max(90, Math.min(16000, 120 * Math.pow(110, Math.max(0, Math.min(1, n))))); }
+
+  function updateMasterBus() {
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    masterGain.gain.setTargetAtTime(state.master, now, 0.02);
+    delayWet.gain.setTargetAtTime((fxState.echoThrow ? 0.78 : state.delay * 0.72), now, 0.04);
+    delayFb.gain.setTargetAtTime(fxState.echoThrow ? 0.78 : (ecoMode ? 0.28 : 0.38), now, 0.04);
+    delayNode.delayTime.setTargetAtTime(fibMode ? 0.377 : 0.36, now, 0.06);
+    revWet.gain.setTargetAtTime(fxState.freeze ? 0.92 : state.rev * 0.72, now, 0.05);
+    driveNode.curve = makeSaturationCurve(state.drive);
+
+    if (fxState.walkie) {
+      fxFilter.type = 'bandpass';
+      fxFilter.frequency.setTargetAtTime(1450, now, 0.04);
+      fxFilter.Q.setTargetAtTime(2.6, now, 0.04);
+    } else if (fxState.lightsOut) {
+      fxFilter.type = 'lowpass';
+      fxFilter.frequency.setTargetAtTime(390, now, 0.08);
+      fxFilter.Q.setTargetAtTime(1.2, now, 0.05);
+    } else {
+      fxFilter.type = 'lowpass';
+      fxFilter.frequency.setTargetAtTime(18000, now, 0.06);
+      fxFilter.Q.setTargetAtTime(0.7, now, 0.05);
+    }
+  }
+
+  /* Trigger a hybrid Synth +/or Streaming SF2 voice */
+  function noteOn(keyId, floatMidi, slideY = 0.5, pressure = 0.35, velocity = 0.85) {
+    ensureAudio();
+    const maxVoices = ecoMode ? 6 : 12;
+    if (activeVoices.size >= maxVoices) {
+      const oldestKey = activeVoices.keys().next().value;
+      noteOff(oldestKey);
+    }
+    recordPitchClass(floatMidi);
+
+    const now = ctx.currentTime;
+    const baseFreq = midiToFreq(floatMidi);
+    const voice = {
+      keyId, floatMidi, baseFreq,
+      bendSt: 0, slideY, pressure, vel: velocity,
+      nodes: [], gain: null, filter: null, sf2Src: null, sf2Gain: null, sf2BaseRate: 1,
+      oscList: [], alive: true
+    };
+
+    const envGain = ctx.createGain();
+    envGain.gain.setValueAtTime(0.0001, now);
+    const atk = fibMode ? snapFibonacci(state.atk) : state.atk;
+    envGain.gain.linearRampToValueAtTime(Math.max(0.05, velocity * 0.42), now + Math.max(0.004, atk));
+
+    const vFilter = ctx.createBiquadFilter();
+    vFilter.type = 'lowpass';
+    vFilter.frequency.setValueAtTime(cutoffToHz(state.cutoff + (slideY - 0.5) * 0.48), now);
+    vFilter.Q.setValueAtTime(0.5 + state.res * 9, now);
+
+    vFilter.connect(envGain);
+    envGain.connect(fxFilter);
+    voice.gain = envGain;
+    voice.filter = vFilter;
+
+    // 1. SYNTH LAYER (Badlab Scars felt piano + detuned pad)
+    if (engineMode === 'SYNTH' || engineMode === 'LAYER') {
+      const synScale = engineMode === 'LAYER' ? (1 - state.sf2Mix * 0.45) : 1.0;
+
+      // Felt Piano Core (triangle + warm sine octave)
+      const pOsc = ctx.createOscillator();
+      pOsc.type = 'triangle';
+      pOsc.frequency.setValueAtTime(baseFreq, now);
+      const pGain = ctx.createGain();
+      pGain.gain.value = state.piano * 0.42 * synScale;
+      pOsc.connect(pGain).connect(vFilter);
+      pOsc.start(now);
+      voice.oscList.push({ osc: pOsc, ratio: 1 });
+      voice.nodes.push(pOsc, pGain);
+
+      // Hammer Click transient
+      if (state.hammer > 0.04 && noiseBuffer) {
+        const ns = ctx.createBufferSource();
+        ns.buffer = noiseBuffer;
+        const nGain = ctx.createGain();
+        nGain.gain.value = state.hammer * 0.16 * velocity * synScale;
+        ns.connect(nGain).connect(vFilter);
+        ns.start(now);
+        voice.nodes.push(ns, nGain);
+      }
+
+      // Unison Pad Bed (1 osc in ECO, 2 stereo detuned in normal)
+      const spread = 0.0015 + state.detune * 0.015;
+      const ratios = ecoMode ? [1 - spread] : [1 - spread, 1 + spread];
+      for (const r of ratios) {
+        const padO = ctx.createOscillator();
+        padO.type = 'sawtooth';
+        padO.frequency.setValueAtTime(baseFreq * r, now);
+        const padG = ctx.createGain();
+        padG.gain.value = state.pad * (ecoMode ? 0.24 : 0.16) * synScale;
+        padO.connect(padG).connect(vFilter);
+        padO.start(now);
+        voice.oscList.push({ osc: padO, ratio: r });
+        voice.nodes.push(padO, padG);
+      }
+
+      // Warm Sub Oscillator
+      if (!ecoMode && state.sub > 0.03) {
+        const sOsc = ctx.createOscillator();
+        sOsc.type = 'sine';
+        sOsc.frequency.setValueAtTime(baseFreq * 0.5, now);
+        const sGain = ctx.createGain();
+        sGain.gain.value = state.sub * 0.22 * synScale;
+        sOsc.connect(sGain).connect(vFilter);
+        sOsc.start(now);
+        voice.oscList.push({ osc: sOsc, ratio: 0.5 });
+        voice.nodes.push(sOsc, sGain);
+      }
+    }
+
+    // 2. SF2 DISK-STREAMING LAYER (Lazy File.slice read)
+    if ((engineMode === 'SF2' || engineMode === 'LAYER') && sf2Bank && sf2Bank.presets.length > 0) {
+      const midiKey = Math.round(floatMidi);
+      const zone = sf2Bank.findZone(sf2PresetIdx, midiKey);
+      if (zone) {
+        sf2Bank.loadSampleAudioBuffer(ctx, zone.sampleId).then(entry => {
+          if (!entry || !voice.alive) return;
+          const src = ctx.createBufferSource();
+          src.buffer = entry.buffer;
+          const sh = entry.shdr;
+          const root = (zone.rootKey >= 0 && zone.rootKey <= 127) ? zone.rootKey : sh.origPitch;
+          const semis = (floatMidi - root) + zone.coarse + (zone.fine + sh.pitchCorr) / 100;
+          const baseRate = Math.pow(2, semis / 12);
+          src.playbackRate.setValueAtTime(baseRate * Math.pow(2, voice.bendSt / 12) * tapeStopMul, ctx.currentTime);
+          if (zone.sampleMode === 1 || zone.sampleMode === 3) {
+            const l0 = (sh.loopStart - sh.start) / sh.sampleRate;
+            const l1 = (sh.loopEnd - sh.start) / sh.sampleRate;
+            if (l1 > l0 + 0.01 && l1 <= entry.buffer.duration) {
+              src.loop = true; src.loopStart = l0; src.loopEnd = l1;
+            }
+          }
+          const sg = ctx.createGain();
+          sg.gain.value = (engineMode === 'SF2' ? 0.92 : state.sf2Mix * 0.92);
+          src.connect(sg).connect(vFilter);
+          src.start(ctx.currentTime);
+          voice.sf2Src = src;
+          voice.sf2Gain = sg;
+          voice.sf2BaseRate = baseRate;
+          voice.nodes.push(src, sg);
+        }).catch(() => {});
+      }
+    }
+
+    activeVoices.set(keyId, voice);
+    updateStats();
+  }
+
+  function noteMod(keyId, bendSt, slideY, pressure) {
+    const v = activeVoices.get(keyId);
+    if (!v || !v.alive || !ctx) return;
+    v.bendSt = bendSt;
+    v.slideY = slideY;
+    v.pressure = pressure;
+    const now = ctx.currentTime;
+    const pitchMul = Math.pow(2, bendSt / 12) * tapeStopMul;
+    for (const o of v.oscList) {
+      o.osc.frequency.setTargetAtTime(v.baseFreq * o.ratio * pitchMul, now, 0.012);
+    }
+    if (v.sf2Src) {
+      v.sf2Src.playbackRate.setTargetAtTime(v.sf2BaseRate * pitchMul, now, 0.012);
+    }
+    const cNorm = state.cutoff + (slideY - 0.5) * 0.52;
+    v.filter.frequency.setTargetAtTime(cutoffToHz(cNorm), now, 0.016);
+  }
+
+  function noteOff(keyId) {
+    const v = activeVoices.get(keyId);
+    if (!v) return;
+    activeVoices.delete(keyId);
+    v.alive = false;
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const rel = fxState.freeze ? Math.max(2.2, state.rel) : (fibMode ? snapFibonacci(state.rel) : state.rel);
+    const g = v.gain.gain;
+    g.cancelScheduledValues(now);
+    g.setValueAtTime(Math.max(0.0001, g.value), now);
+    g.exponentialRampToValueAtTime(0.0001, now + Math.max(0.02, rel));
+    setTimeout(() => {
+      for (const n of v.nodes) {
+        try { if (n.stop) n.stop(); } catch (_) {}
+        try { n.disconnect(); } catch (_) {}
+      }
+      try { v.filter.disconnect(); v.gain.disconnect(); } catch (_) {}
+    }, (rel + 0.08) * 1000);
+    updateStats();
+  }
+
+  function panicAll() {
+    for (const key of Array.from(activeVoices.keys())) {
+      const v = activeVoices.get(key);
+      activeVoices.delete(key);
+      if (!v) continue;
+      v.alive = false;
+      try {
+        const now = ctx ? ctx.currentTime : 0;
+        if (ctx) {
+          v.gain.gain.cancelScheduledValues(now);
+          v.gain.gain.setTargetAtTime(0.0001, now, 0.008);
+        }
+        setTimeout(() => {
+          for (const n of v.nodes) {
+            try { if (n.stop) n.stop(); } catch (_) {}
+            try { n.disconnect(); } catch (_) {}
+          }
+          try { v.filter.disconnect(); v.gain.disconnect(); } catch (_) {}
+        }, 40);
+      } catch (_) {}
+    }
+    fingers.clear();
+    updateStats();
+  }
+
+  /* Control-rate modulation tick (25 Hz — ultra-light on mobile CPUs) */
+  setInterval(() => {
+    if (!ctx || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    lfoPhase = (lfoPhase + 0.04 * 1.9) % 1;
+    const lfoVal = Math.sin(lfoPhase * Math.PI * 2);
+
+    // Tape Stop ramp
+    const targetTape = fxState.tapeStop ? 0.14 : 1.0;
+    tapeStopMul += (targetTape - tapeStopMul) * 0.22;
+
+    // Gated chop FX
+    if (fxState.gated) {
+      gatePhase = (gatePhase + 0.32) % 1;
+      gateGain.gain.setTargetAtTime(gatePhase < 0.5 ? 1.0 : 0.08, now, 0.008);
+    } else {
+      gateGain.gain.setTargetAtTime(1.0, now, 0.02);
+    }
+
+    // Evaluate Mod Matrix per active voice
+    if (activeVoices.size === 0) return;
+    for (const v of activeVoices.values()) {
+      let cutOffMod = 0, resMod = 0, pitchMod = 0;
+      for (let i = 0; i < modSlots.length; i++) {
+        const s = modSlots[i];
+        if (s.src === 'NONE' || s.tgt === 'NONE' || Math.abs(s.amt) < 0.005) continue;
+        let sv = 0;
+        if (s.src === 'LFO') sv = lfoVal;
+        else if (s.src === 'CC74') sv = v.slideY * 2 - 1;
+        else if (s.src === 'PRESS') sv = v.pressure;
+        else if (s.src === 'VEL') sv = v.vel;
+        const delta = sv * s.amt;
+        if (s.tgt === 'CUTOFF') cutOffMod += delta * 0.45;
+        else if (s.tgt === 'RES') resMod += delta * 0.5;
+        else if (s.tgt === 'PITCH') pitchMod += delta * 2.0;
+      }
+      // Subtle pressure vibrato
+      const vib = v.pressure * v.pressure * 0.25 * Math.sin(lfoPhase * Math.PI * 6);
+      const totalMul = Math.pow(2, (v.bendSt + pitchMod + vib) / 12) * tapeStopMul;
+      for (const o of v.oscList) o.osc.frequency.setTargetAtTime(v.baseFreq * o.ratio * totalMul, now, 0.025);
+      if (v.sf2Src) v.sf2Src.playbackRate.setTargetAtTime(v.sf2BaseRate * totalMul, now, 0.025);
+      v.filter.frequency.setTargetAtTime(cutoffToHz(state.cutoff + (v.slideY - 0.5) * 0.5 + cutOffMod), now, 0.025);
+      v.filter.Q.setTargetAtTime(Math.max(0.4, 0.5 + (state.res + resMod) * 8.5), now, 0.03);
+    }
+  }, 40);
+
+  /* ================= 7. MULTI-TOUCH 4x4 MPE CANVAS ================= */
+  const mpeCanvas = document.getElementById('mpeCanvas');
+  const mpeCtx = mpeCanvas.getContext('2d');
+  const fingers = new Map(); // pointerId -> { x, y, startX, startY, deg, label, bendSt, slideY, pressure, fxFilter, fyFilter }
+
+  function resizeMpe() {
+    const rect = mpeCanvas.parentElement.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, ecoMode ? 1 : 2);
+    mpeCanvas.width = Math.max(100, Math.floor(rect.width * dpr));
+    mpeCanvas.height = Math.max(100, Math.floor(rect.height * dpr));
+    mpeCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function cellForXY(x, y, w, h) {
+    const col = Math.max(0, Math.min(3, Math.floor((x / w) * 4)));
+    const row = Math.max(0, Math.min(3, Math.floor((y / h) * 4)));
+    const deg = (3 - row) * 4 + col;
+    return { col, row, deg };
+  }
+
+  function drawMpe() {
+    const rect = mpeCanvas.parentElement.getBoundingClientRect();
+    const w = rect.width, h = rect.height;
+    const sc = MAQAMS[state.maqamIdx];
+    const cw = w / 4, ch = h / 4;
+
+    mpeCtx.clearRect(0, 0, w, h);
+    mpeCtx.fillStyle = '#0E1015';
+    mpeCtx.fillRect(0, 0, w, h);
+
+    // Highlight active degrees
+    const activeDegs = new Set();
+    fingers.forEach(f => activeDegs.add(f.deg));
+
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) {
+        const deg = (3 - r) * 4 + c;
+        const len = sc.cents.length;
+        const wi = deg % len;
+        const cents = sc.cents[wi];
+        const isTonic = wi === 0;
+        const isQuarter = (cents % 100) !== 0;
+        const isActive = activeDegs.has(deg);
+        const x = c * cw + 3, y = r * ch + 3, bw = cw - 6, bh = ch - 6;
+
+        mpeCtx.fillStyle = isActive
+          ? (isTonic ? 'rgba(255,140,66,0.30)' : 'rgba(92,200,215,0.26)')
+          : (isTonic ? 'rgba(255,140,66,0.08)' : isQuarter ? 'rgba(155,126,222,0.09)' : '#14171D');
+        mpeCtx.strokeStyle = isActive
+          ? (isTonic ? '#FF8C42' : '#5CC8D7')
+          : (isTonic ? 'rgba(255,140,66,0.45)' : isQuarter ? 'rgba(155,126,222,0.38)' : '#272C36');
+        mpeCtx.lineWidth = isActive ? 2 : 1;
+
+        mpeCtx.beginPath();
+        mpeCtx.roundRect ? mpeCtx.roundRect(x, y, bw, bh, 8) : mpeCtx.rect(x, y, bw, bh);
+        mpeCtx.fill();
+        mpeCtx.stroke();
+
+        // Degree label
+        mpeCtx.fillStyle = isTonic ? '#FF8C42' : isQuarter ? '#C6B3F2' : '#ECEFF4';
+        mpeCtx.font = 'bold 13px ui-monospace, monospace';
+        mpeCtx.textAlign = 'center';
+        mpeCtx.textBaseline = 'middle';
+        mpeCtx.fillText(sc.lbl[wi] || String(wi + 1), c * cw + cw / 2, r * ch + ch / 2 - 4);
+
+        const oct = state.octave + Math.floor(deg / len);
+        mpeCtx.fillStyle = '#6E7788';
+        mpeCtx.font = '10px ui-monospace, monospace';
+        mpeCtx.fillText(isQuarter ? `${cents}¢` : `O${oct}`, c * cw + cw / 2, r * ch + ch / 2 + 12);
+      }
+    }
+
+    // Touch crosshairs
+    fingers.forEach(f => {
+      mpeCtx.strokeStyle = 'rgba(92,200,215,0.6)';
+      mpeCtx.lineWidth = 1;
+      mpeCtx.beginPath();
+      mpeCtx.moveTo(f.x, 0); mpeCtx.lineTo(f.x, h);
+      mpeCtx.moveTo(0, f.y); mpeCtx.lineTo(w, f.y);
+      mpeCtx.stroke();
+
+      mpeCtx.beginPath();
+      mpeCtx.arc(f.x, f.y, 14 + f.pressure * 12, 0, Math.PI * 2);
+      mpeCtx.fillStyle = 'rgba(255,140,66,0.26)';
+      mpeCtx.fill();
+      mpeCtx.strokeStyle = '#FF8C42';
+      mpeCtx.lineWidth = 2;
+      mpeCtx.stroke();
+    });
+  }
+
+  let lastReadoutMs = 0;
+  function updateReadout(f) {
+    const now = performance.now();
+    if (now - lastReadoutMs < 55) return;
+    lastReadoutMs = now;
+    document.getElementById('mpeReadout').textContent = f
+      ? `X: ${f.bendSt >= 0 ? '+' : ''}${f.bendSt.toFixed(2)}st • Y: ${Math.round(f.slideY*100)}% • Z: ${Math.round(f.pressure*100)}%`
+      : 'X: 0.00st • Y: 50% • Z: 0%';
+  }
+
+  mpeCanvas.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    mpeCanvas.setPointerCapture(e.pointerId);
+    const rect = mpeCanvas.getBoundingClientRect();
+    const x = e.clientX - rect.left, y = e.clientY - rect.top;
+    const { deg } = cellForXY(x, y, rect.width, rect.height);
+    const sc = MAQAMS[state.maqamIdx];
+    const rootMidi = (state.octave + 1) * 12 + state.rootPc;
+    const fMidi = scaleFloatMidi(sc, rootMidi, deg);
+    const slideY = Math.max(0, Math.min(1, 1 - (y / rect.height)));
+    const pressure = Math.max(0.2, Math.min(1, e.pressure || 0.45));
+    const f = {
+      x, y, startX: x, startY: y, deg, bendSt: 0, slideY, pressure,
+      fx: new OneEuro(1.8, 0.09), fy: new OneEuro(1.8, 0.09)
+    };
+    const t = performance.now() / 1000;
+    f.fx.filter(x, t); f.fy.filter(y, t);
+    fingers.set(e.pointerId, f);
+    noteOn(`p${e.pointerId}`, fMidi, slideY, pressure, Math.min(1, 0.55 + pressure * 0.45));
+    updateReadout(f);
+    drawMpe();
+  });
+
+  mpeCanvas.addEventListener('pointermove', (e) => {
+    const f = fingers.get(e.pointerId);
+    if (!f) return;
+    e.preventDefault();
+    const rect = mpeCanvas.getBoundingClientRect();
+    const t = performance.now() / 1000;
+    const sx = f.fx.filter(e.clientX - rect.left, t);
+    const sy = f.fy.filter(e.clientY - rect.top, t);
+    f.x = sx; f.y = sy;
+    const dxNorm = Math.max(-1, Math.min(1, (sx - f.startX) / (rect.width * 0.36)));
+    f.bendSt = dxNorm * state.bendRange;
+    f.slideY = Math.max(0, Math.min(1, 1 - (sy / rect.height)));
+    const distZ = Math.min(1, Math.hypot(sx - f.startX, sy - f.startY) / 90);
+    f.pressure = Math.max(e.pressure && e.pressure !== 0.5 ? e.pressure : 0.25, 0.22 + distZ * 0.72);
+    noteMod(`p${e.pointerId}`, f.bendSt, f.slideY, f.pressure);
+    updateReadout(f);
+    drawMpe();
+  });
+
+  function endPointer(e) {
+    if (!fingers.has(e.pointerId)) return;
+    fingers.delete(e.pointerId);
+    noteOff(`p${e.pointerId}`);
+    updateReadout(fingers.size ? Array.from(fingers.values())[0] : null);
+    drawMpe();
+  }
+  mpeCanvas.addEventListener('pointerup', endPointer);
+  mpeCanvas.addEventListener('pointercancel', endPointer);
+  mpeCanvas.addEventListener('pointerleave', endPointer);
+
+  // Computer keyboard support
+  const KEY_MAP = ['a','s','d','f','g','h','j','k','l',';','w','e','t','y','u','o'];
+  const heldKeys = new Set();
+  window.addEventListener('keydown', (e) => {
+    if (e.repeat || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    const idx = KEY_MAP.indexOf(e.key.toLowerCase());
+    if (idx < 0 || heldKeys.has(idx)) return;
+    heldKeys.add(idx);
+    const sc = MAQAMS[state.maqamIdx];
+    const rootMidi = (state.octave + 1) * 12 + state.rootPc;
+    noteOn(`k${idx}`, scaleFloatMidi(sc, rootMidi, idx), 0.58, 0.42, 0.84);
+  });
+  window.addEventListener('keyup', (e) => {
+    const idx = KEY_MAP.indexOf(e.key.toLowerCase());
+    if (idx < 0) return;
+    heldKeys.delete(idx);
+    noteOff(`k${idx}`);
+  });
+
+  /* ================= 8. LIVE OSCILLOSCOPE (Zero-Alloc, Eco-Aware) ================= */
+  const scopeCanvas = document.getElementById('scope');
+  const scopeCtx = scopeCanvas.getContext('2d');
+  let scopeData = null;
+  let lastScopeT = 0;
+
+  function drawScope(ts) {
+    requestAnimationFrame(drawScope);
+    const minInterval = ecoMode ? 65 : 33;
+    if (ts - lastScopeT < minInterval) return;
+    lastScopeT = ts;
+    const w = scopeCanvas.width, h = scopeCanvas.height;
+    scopeCtx.fillStyle = '#0E1015';
+    scopeCtx.fillRect(0, 0, w, h);
+
+    // Center line
+    scopeCtx.strokeStyle = 'rgba(92,200,215,0.16)';
+    scopeCtx.lineWidth = 1;
+    scopeCtx.beginPath(); scopeCtx.moveTo(0, h/2); scopeCtx.lineTo(w, h/2); scopeCtx.stroke();
+
+    if (!analyser) return;
+    if (!scopeData || scopeData.length !== analyser.fftSize) {
+      scopeData = new Uint8Array(analyser.fftSize);
+    }
+    analyser.getByteTimeDomainData(scopeData);
+    scopeCtx.strokeStyle = fxState.lightsOut ? '#9B7EDE' : '#5CC8D7';
+    scopeCtx.lineWidth = 2;
+    scopeCtx.beginPath();
+    const step = w / (scopeData.length - 1);
+    for (let i = 0; i < scopeData.length; i++) {
+      const y = (scopeData[i] / 255) * h;
+      if (i === 0) scopeCtx.moveTo(0, y);
+      else scopeCtx.lineTo(i * step, y);
+    }
+    scopeCtx.stroke();
+  }
+
+  /* ================= 9. UI WIRING ================= */
+  function updateStats() {
+    document.getElementById('statVoices').textContent = String(activeVoices.size);
+    const mb = sf2Bank ? (sf2Bank.cacheBytes / (1024 * 1024)).toFixed(1) : '0';
+    document.getElementById('statCache').textContent = `${mb} MB`;
+  }
+
+  // Populate selects
+  const patchSel = document.getElementById('patchSelect');
+  PATCHES.forEach(p => {
+    const o = document.createElement('option');
+    o.value = p.id; o.textContent = p.name; patchSel.appendChild(o);
+  });
+  patchSel.addEventListener('change', () => {
+    const p = PATCHES.find(x => x.id === patchSel.value);
+    if (!p) return;
+    Object.assign(state, {
+      patchId: p.id, piano: p.piano, pad: p.pad, sub: p.sub, detune: p.detune,
+      hammer: p.hammer, cutoff: p.cutoff, res: p.res, atk: p.atk, rel: p.rel,
+      drive: p.drive, rev: p.rev, delay: p.delay
+    });
+    syncSliders(); updateMasterBus();
+  });
+
+  const maqamSel = document.getElementById('maqamSelect');
+  MAQAMS.forEach((m, i) => {
+    const o = document.createElement('option'); o.value = i; o.textContent = m.name; maqamSel.appendChild(o);
+  });
+  maqamSel.addEventListener('change', () => { state.maqamIdx = Number(maqamSel.value); drawMpe(); });
+
+  const rootSel = document.getElementById('rootSelect');
+  ROOTS.forEach((r, i) => {
+    const o = document.createElement('option'); o.value = i; o.textContent = r; rootSel.appendChild(o);
+  });
+  rootSel.addEventListener('change', () => { state.rootPc = Number(rootSel.value); drawMpe(); });
+
+  // Bind sliders
+  const SLIDER_MAP = [
+    ['rngCutoff','valCutoff','cutoff', v => `${Math.round(v*100)}%`],
+    ['rngRes','valRes','res', v => `${Math.round(v*100)}%`],
+    ['rngPiano','valPiano','piano', v => `${Math.round(v*100)}%`],
+    ['rngDetune','valDetune','detune', v => `${Math.round(v*100)}%`],
+    ['rngAtk','valAtk','atk', v => `${v.toFixed(2)}s`],
+    ['rngRel','valRel','rel', v => `${v.toFixed(2)}s`],
+    ['rngRev','valRev','rev', v => `${Math.round(v*100)}%`],
+    ['rngDelay','valDelay','delay', v => `${Math.round(v*100)}%`],
+    ['rngDrive','valDrive','drive', v => `${Math.round(v*100)}%`],
+    ['rngMaster','valMaster','master', v => `${Math.round(v*100)}%`],
+    ['rngSf2Mix','valSf2Mix','sf2Mix', v => `${Math.round(v*100)}%`]
+  ];
+  function syncSliders() {
+    for (const [id, lbl, key, fmt] of SLIDER_MAP) {
+      document.getElementById(id).value = state[key];
+      document.getElementById(lbl).textContent = fmt(state[key]);
+    }
+  }
+  for (const [id, lbl, key, fmt] of SLIDER_MAP) {
+    document.getElementById(id).addEventListener('input', (e) => {
+      state[key] = parseFloat(e.target.value);
+      document.getElementById(lbl).textContent = fmt(state[key]);
+      updateMasterBus();
+    });
+  }
+
+  // Mod matrix UI
+  const modGrid = document.getElementById('modGrid');
+  modSlots.forEach((slot, idx) => {
+    const row = document.createElement('div');
+    row.className = 'mod-slot';
+    const led = document.createElement('div'); led.className = 'mod-led';
+    const src = document.createElement('select');
+    MOD_SOURCES.forEach(s => { const o = document.createElement('option'); o.value=s; o.textContent=s; if(s===slot.src) o.selected=true; src.appendChild(o); });
+    const tgt = document.createElement('select');
+    MOD_TARGETS.forEach(t => { const o = document.createElement('option'); o.value=t; o.textContent=t; if(t===slot.tgt) o.selected=true; tgt.appendChild(o); });
+    const amt = document.createElement('input');
+    amt.type='range'; amt.min='-1'; amt.max='1'; amt.step='0.05'; amt.value=slot.amt;
+    const upd = () => {
+      slot.src = src.value; slot.tgt = tgt.value; slot.amt = parseFloat(amt.value);
+      led.style.background = (slot.src !== 'NONE' && slot.tgt !== 'NONE' && Math.abs(slot.amt) > 0.01) ? '#47C98E' : '#2C323E';
+    };
+    src.addEventListener('change', upd); tgt.addEventListener('change', upd); amt.addEventListener('input', upd);
+    upd();
+    row.append(led, src, tgt, amt);
+    modGrid.appendChild(row);
+  });
+
+  // Buttons
+  document.getElementById('btnStartAudio').addEventListener('click', () => { ensureAudio(); updateMasterBus(); });
+  document.getElementById('btnPanic').addEventListener('click', panicAll);
+  document.getElementById('btnEco').addEventListener('click', (e) => {
+    ecoMode = !ecoMode;
+    e.currentTarget.classList.toggle('active', ecoMode);
+    if (ctx && revNode) { revNode.buffer = makeReverbImpulse(); driveNode.oversample = ecoMode ? 'none' : '2x'; }
+    resizeMpe(); drawMpe();
+  });
+  document.getElementById('btnFib').addEventListener('click', (e) => {
+    fibMode = !fibMode;
+    e.currentTarget.classList.toggle('active', fibMode);
+    updateMasterBus();
+  });
+  document.getElementById('btnOctDown').addEventListener('click', () => { state.octave = Math.max(1, state.octave - 1); document.getElementById('statOct').textContent = state.octave; drawMpe(); });
+  document.getElementById('btnOctUp').addEventListener('click', () => { state.octave = Math.min(6, state.octave + 1); document.getElementById('statOct').textContent = state.octave; drawMpe(); });
+  document.getElementById('btnBend').addEventListener('click', (e) => {
+    const i = (BEND_RANGES.indexOf(state.bendRange) + 1) % BEND_RANGES.length;
+    state.bendRange = BEND_RANGES[i];
+    e.currentTarget.textContent = `±${state.bendRange}st`;
+  });
+  document.getElementById('btnDetect').addEventListener('click', () => {
+    const res = detectMaqam();
+    if (!res) { document.getElementById('detectBadge').innerHTML = 'DETECT: <strong>Play 3+ notes</strong>'; return; }
+    state.maqamIdx = MAQAMS.indexOf(res.scale);
+    state.rootPc = res.root;
+    maqamSel.value = state.maqamIdx;
+    rootSel.value = state.rootPc;
+    document.getElementById('detectBadge').innerHTML = `DETECT: <strong>${ROOTS[res.root]} ${res.scale.id}</strong>`;
+    drawMpe();
+  });
+
+  // Engine mode seg
+  document.querySelectorAll('#engineSeg button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#engineSeg button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      engineMode = btn.dataset.mode;
+    });
+  });
+
+  // Performance FX toggles
+  document.querySelectorAll('#fxGrid .fx-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const k = btn.dataset.fx;
+      fxState[k] = !fxState[k];
+      btn.classList.toggle('active', fxState[k]);
+      updateMasterBus();
+    });
+  });
+
+  // Huge-File SF2 Loader
+  const sf2PresetSel = document.getElementById('sf2PresetSelect');
+  document.getElementById('sf2Input').addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const statusEl = document.getElementById('sf2Status');
+    const nameEl = document.getElementById('sf2Name');
+    const metaEl = document.getElementById('sf2Meta');
+    statusEl.classList.remove('err');
+    nameEl.textContent = `Parsing metadata: ${file.name}…`;
+    try {
+      const bank = new StreamingSf2Bank(file);
+      const count = await bank.parse();
+      sf2Bank = bank;
+      sf2PresetIdx = 0;
+      sf2PresetSel.innerHTML = '';
+      bank.presets.forEach((pr, idx) => {
+        const o = document.createElement('option');
+        o.value = idx;
+        o.textContent = `${String(pr.bank).padStart(3,'0')}:${String(pr.preset).padStart(3,'0')} ${pr.name}`;
+        sf2PresetSel.appendChild(o);
+      });
+      sf2PresetSel.disabled = false;
+      nameEl.textContent = file.name;
+      metaEl.textContent = `${count} presets • ${(file.size/(1024*1024)).toFixed(1)} MB on disk (streamed)`;
+      // Auto-switch to LAYER if currently SYNTH
+      if (engineMode === 'SYNTH') {
+        engineMode = 'LAYER';
+        document.querySelectorAll('#engineSeg button').forEach(b => b.classList.toggle('active', b.dataset.mode === 'LAYER'));
+      }
+      updateStats();
+    } catch (err) {
+      statusEl.classList.add('err');
+      nameEl.textContent = `Error: ${err.message}`;
+      metaEl.textContent = 'Check SF2 file format';
+    }
+  });
+  sf2PresetSel.addEventListener('change', () => {
+    sf2PresetIdx = Number(sf2PresetSel.value) || 0;
+  });
+
+  // Init layout & animation
+  window.addEventListener('resize', () => { resizeMpe(); drawMpe(); });
+  syncSliders();
+  resizeMpe();
+  drawMpe();
+  requestAnimationFrame(drawScope);
+})();
+</script>
+</body>
+</html>
