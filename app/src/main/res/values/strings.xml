@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Scars Synth</string>
-    <string name="brand_subtitle">BADLAB SCARS ENGINE</string>
+    <string name="app_name">Java Tabac</string>
+    <string name="brand_subtitle">MPE GRID · POLYPHONIC ENGINE</string>
     <string name="tab_keys">Keys</string>
     <string name="tab_synth">Synth</string>
     <string name="tab_pads">Pads</string>

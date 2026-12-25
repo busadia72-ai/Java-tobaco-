@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101319">
-  <meta name="description" content="Scars Synth — a browser-based polyphonic synth and live sampler workstation.">
+  <meta name="description" content="Java Tabac — a browser-based polyphonic synth and live sampler workstation.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22 fill=%22%23e8ad50%22%3E%E2%99%AC%3C/text%3E%3C/svg%3E">
-  <title>Scars Synth — Browser Studio</title>
+  <title>Java Tabac — Browser Studio</title>
   <style>
     :root {
       color-scheme: dark;
@@ -228,19 +228,19 @@
         <svg viewBox="0 0 24 24" fill="none"><path d="M4 17V7m4 13V4m4 16V9m4 11V5m4 15v-9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M2 17h4m0 3h4m0-11h4m0-4h4m0 6h4" stroke="currentColor" stroke-width="1.4" opacity=".6"/></svg>
       </div>
       <div class="brand">
-        <h1>SCARS SYNTH</h1>
-        <p>BADLAB · POLYPHONIC STUDIO · WEB EDITION</p>
+        <h1>JAVA TABAC</h1>
+        <p>MPE GRID · POLYPHONIC STUDIO · WEB EDITION</p>
       </div>
       <div class="header-actions">
         <div class="status"><i class="led" id="audioLed"></i><span id="audioStatus">AUDIO SLEEPING</span></div>
-        <a class="download" href="./index.html" download="scars-synth-web.html">↓ DOWNLOAD HTML</a>
+        <a class="download" href="./index.html" download="java-tabac-web.html">↓ DOWNLOAD HTML</a>
       </div>
     </header>
 
     <section class="hero">
       <div class="hero-copy">
         <div class="eyebrow">FELT PIANO · SYNTH · LIVE SAMPLER</div>
-        <h2>Scars Synth Studio</h2>
+        <h2>Java Tabac Studio</h2>
         <p>A tactile browser instrument for warm piano pads, microtonal keys and live grooves. Tap a key to wake the audio engine.</p>
       </div>
       <div class="hero-meta"><span class="tag">12 VOICE</span><span class="tag">WEB AUDIO</span><span class="tag">MPE READY</span></div>
@@ -269,7 +269,7 @@
         <div class="side-stack">
           <div class="deck mini-card">
             <h3>PHOSPHOR SCOPE <span style="color:var(--cyan)">● LIVE</span></h3>
-            <div class="readout"><b id="patchName">Badlab Scars</b><span id="patchTagline">FELT PIANO PAD</span></div>
+            <div class="readout"><b id="patchName">Java Tabac</b><span id="patchTagline">FELT PIANO PAD</span></div>
             <canvas class="wave" id="scope" aria-label="Audio waveform"></canvas>
           </div>
           <div class="deck mini-card">
@@ -318,7 +318,7 @@
         </div>
       </div>
       <div class="deck" style="margin-top:12px">
-        <div class="panel-head"><h3>A / B PATCH COMPARE</h3><span class="sub" id="abName">SLOT A · BADLAB SCARS</span></div>
+        <div class="panel-head"><h3>A / B PATCH COMPARE</h3><span class="sub" id="abName">SLOT A · JAVA TABAC</span></div>
         <div class="synth-top"><button class="chip active" data-slot="A">SLOT A</button><button class="chip" data-slot="B">SLOT B</button><button class="button small" id="copySlot">COPY CURRENT → OTHER SLOT</button></div>
       </div>
     </section>
@@ -328,7 +328,7 @@
         <div class="panel-head"><h3>LIVE SAMPLER</h3><span class="sub">8 TOUCH / CLICK PADS</span></div>
         <div class="pad-grid" id="padGrid"></div>
         <div class="pad-editor">
-          <strong id="selectedPadName">PAD 1 · SCARS AM9</strong>
+          <strong id="selectedPadName">PAD 1 · JAVA TABAC AM9</strong>
           <label class="button small" for="sampleFile">↑ IMPORT AUDIO</label><input type="file" id="sampleFile" accept="audio/*">
           <button class="button small" id="recordButton">● RECORD MIC</button>
           <button class="button small" id="resetSample">RESTORE FACTORY</button>
@@ -358,7 +358,7 @@
       <button class="tab" data-screen="pads">▦ &nbsp;PADS</button>
       <button class="tab" data-screen="seq">▤ &nbsp;SEQ</button>
     </nav>
-    <footer>SCARS SYNTH WEB EDITION · AUDIO RUNS LOCALLY IN YOUR BROWSER</footer>
+    <footer>JAVA TABAC WEB EDITION · AUDIO RUNS LOCALLY IN YOUR BROWSER</footer>
   </main>
 
   <script>
@@ -367,14 +367,14 @@
       const $ = (selector, root = document) => root.querySelector(selector);
       const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
       const patchDefs = [
-        { name: "Badlab Scars", tagline: "FELT PIANO PAD", wave: "triangle", cutoff: 6200, resonance: 3, attack: .11, decay: .54, sustain: .66, release: 1.2, reverb: .3, delay: .18, drive: .2, pad: .66, piano: .8 },
+        { name: "Java Tabac", tagline: "FELT PIANO PAD", wave: "triangle", cutoff: 6200, resonance: 3, attack: .11, decay: .54, sustain: .66, release: 1.2, reverb: .3, delay: .18, drive: .2, pad: .66, piano: .8 },
         { name: "Stranger Wall", tagline: "DETUNED 80S SAWS", wave: "sawtooth", cutoff: 4800, resonance: 5, attack: .24, decay: .58, sustain: .82, release: 1.6, reverb: .34, delay: .26, drive: .35, pad: .9, piano: .28 },
         { name: "Offworld Rain", tagline: "NEON BRASS SWELL", wave: "sawtooth", cutoff: 3900, resonance: 4, attack: .48, decay: .68, sustain: .86, release: 2.5, reverb: .42, delay: .23, drive: .25, pad: .92, piano: .38 },
         { name: "Maqam Felt", tagline: "MICROTONAL KEYS", wave: "triangle", cutoff: 7100, resonance: 2, attack: .08, decay: .44, sustain: .72, release: 1.1, reverb: .28, delay: .14, drive: .17, pad: .53, piano: .75 },
-        { name: "Oud Scars", tagline: "WARM PLUCK · MAQAM SLIDE", wave: "sawtooth", cutoff: 5200, resonance: 3.5, attack: .015, decay: .34, sustain: .38, release: .58, reverb: .2, delay: .16, drive: .28, pad: .25, piano: .62 }
+        { name: "Oud Tabac", tagline: "WARM PLUCK · MAQAM SLIDE", wave: "sawtooth", cutoff: 5200, resonance: 3.5, attack: .015, decay: .34, sustain: .38, release: .58, reverb: .2, delay: .16, drive: .28, pad: .25, piano: .62 }
       ];
       const padDefs = [
-        ["Scars Am9", "PIANO PAD HIT", "#e8ad50"], ["Felt C3", "SCARRED UPRIGHT", "#d9974b"],
+        ["Java Tabac Am9", "PIANO PAD HIT", "#e8ad50"], ["Felt C3", "FELT UPRIGHT", "#d9974b"],
         ["Rev Swell", "BACKWARD PAD", "#66d5de"], ["Sub Drop", "CINEMATIC LOW", "#e46c6c"],
         ["Tape Thump", "LO-FI KICK", "#db6669"], ["Felt Snap", "MUTED SNARE", "#d8c18d"],
         ["Rain Static", "CASSETTE HAT", "#66d5de"], ["Ghost Bell", "DETUNED CHIME", "#b49be8"]
@@ -743,9 +743,9 @@
         $("#randomGroove").addEventListener("click", () => { state.patterns = padDefs.map((_, row) => Array.from({ length: 16 }, (_, i) => row === 0 ? i % 4 === 0 : Math.random() < (row > 5 ? .4 : .22))); renderSequence(); });
         $("#clearGroove").addEventListener("click", () => { state.patterns = padDefs.map(() => Array(16).fill(false)); renderSequence(); });
         $("#savePatch").addEventListener("click", () => {
-          const name = prompt("Name this patch:", "My Scars Patch"); if (!name?.trim()) return;
+          const name = prompt("Name this patch:", "My Java Tabac Patch"); if (!name?.trim()) return;
           state.customPatches.push({ ...state.patch, name: name.trim(), tagline: "USER PATCH" });
-          localStorage.setItem("scarsSynthPatches", JSON.stringify(state.customPatches)); renderPatches(); selectPatch(patchDefs.length + state.customPatches.length - 1);
+          localStorage.setItem("javaTabacPatches", JSON.stringify(state.customPatches)); renderPatches(); selectPatch(patchDefs.length + state.customPatches.length - 1);
         });
         $("#resetPatch").addEventListener("click", () => selectPatch(0));
         $$("[data-slot]").forEach(button => button.addEventListener("click", () => {
@@ -770,7 +770,7 @@
         window.addEventListener("beforeunload", () => { if (state.timer) clearInterval(state.timer); if (micStream) micStream.getTracks().forEach(track => track.stop()); });
       }
       try {
-        const saved = JSON.parse(localStorage.getItem("scarsSynthPatches") || "[]");
+        const saved = JSON.parse(localStorage.getItem("javaTabacPatches") || localStorage.getItem("scarsSynthPatches") || "[]");
         if (Array.isArray(saved)) state.customPatches = saved.slice(0, 12);
       } catch (_) { state.customPatches = []; }
       populateRoots(); renderKeyboard(); renderMpeGrid(); renderPatches(); renderPads(); renderSequence(); wireEvents();

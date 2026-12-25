@@ -68,7 +68,7 @@ object SampleLibrary {
         val buffers = arrayOf(b0, b1, b2, b3, b4, b5, b6, b7)
         val states = listOf(
             SamplerPadState(
-                index = 0, name = "Scars Am9", subtitle = "Piano Pad Hit",
+                index = 0, name = "Java Tabac Am9", subtitle = "Piano Pad Hit",
                 colorKey = PadColorKey.AMBER, durationMs = b0.durationMs,
                 waveformPreview = buildWaveformPreview(b0.samples)
             ),

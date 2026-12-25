@@ -147,7 +147,7 @@ data class SynthPatch(
 object FactoryPatches {
     val badlabScars = SynthPatch(
         id = "factory_badlab_scars",
-        name = "Badlab Scars",
+        name = "Java Tabac",
         tagline = "Felt piano pad · Problem 6 warmth",
         isFactory = true,
         pianoLevel = 0.80f,
@@ -292,7 +292,7 @@ object FactoryPatches {
     val tapeDrift = SynthPatch(
         id = "factory_tape_drift",
         name = "Tape Drift",
-        tagline = "Warped cassette wow & scars",
+        tagline = "Warped cassette wow & tape grit",
         isFactory = true,
         pianoLevel = 0.72f,
         padLevel = 0.58f,
@@ -327,7 +327,7 @@ object FactoryPatches {
 
     val oudScars = SynthPatch(
         id = "factory_oud_scars",
-        name = "Oud Scars",
+        name = "Oud Tabac",
         tagline = "Warm plucked body · Maqam slide",
         isFactory = true,
         pianoLevel = 0.94f,
@@ -518,7 +518,7 @@ data class StudioUiState(
 fun defaultSequencerTracks(): List<SequencerTrack> = listOf(
     SequencerTrack(
         id = 0,
-        label = "Scars Pad",
+        label = "Java Tabac Pad",
         isSynthChord = true,
         midiNote = 57,
         colorKey = PadColorKey.AMBER,

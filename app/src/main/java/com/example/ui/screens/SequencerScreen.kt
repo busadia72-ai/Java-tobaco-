@@ -363,7 +363,7 @@ fun SequencerScreen(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = "Scars Pad sequences live triads in ${state.activeMaqam.nameEn} (${state.activeMaqam.nameAr}) using your active Synth patch.",
+                    text = "Java Tabac Pad sequences live triads in ${state.activeMaqam.nameEn} (${state.activeMaqam.nameAr}) using your active Synth patch.",
                     style = MaterialTheme.typography.bodySmall,
                     color = SlateText
                 )
