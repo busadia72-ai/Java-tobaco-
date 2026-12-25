@@ -366,118 +366,129 @@ class ScarsAudioEngine {
                 val effDelay = (patch.delayMix + modDelay).coerceIn(0f, 1f)
                 val maxVoicesToRender = if (isGuarded) GUARD_SYNTH_VOICES else MAX_SYNTH_VOICES
                 val flutterRateMul = if (useFib) FibonacciTiming.PHI else 1f
+                val subBlockSize = 64
 
-                for (frame in 0 until BUFFER_FRAMES) {
-                    smoothCutoff += ((patch.filterCutoff + modCut).coerceIn(0.02f, 0.99f) - smoothCutoff) * 0.002f
-                    smoothGain += (patch.masterGain - smoothGain) * 0.0025f
-
-                    var mixL = 0f
-                    var mixR = 0f
-                    var renderedSynth = 0
-
+                // Process in 64-frame sub-blocks: ~4x fewer mutex locks while keeping <1.4ms trigger responsiveness
+                var blockOffset = 0
+                while (blockOffset < BUFFER_FRAMES) {
+                    val subEnd = (blockOffset + subBlockSize).coerceAtMost(BUFFER_FRAMES)
                     synchronized(voiceLock) {
-                        for (i in 0 until MAX_SYNTH_VOICES) {
-                            val v = synthVoices[i]
-                            if (v.isActive) {
-                                if (renderedSynth < maxVoicesToRender || v.isInStealFade) {
-                                    v.renderSample(
-                                        cutoffNorm = smoothCutoff,
-                                        modResOffset = modRes,
-                                        modDetuneOffset = modDetune,
+                        for (frame in blockOffset until subEnd) {
+                            smoothCutoff += ((patch.filterCutoff + modCut).coerceIn(0.02f, 0.99f) - smoothCutoff) * 0.002f
+                            smoothGain += (patch.masterGain - smoothGain) * 0.0025f
+
+                            var mixL = 0f
+                            var mixR = 0f
+                            var renderedSynth = 0
+
+                            for (i in 0 until MAX_SYNTH_VOICES) {
+                                val v = synthVoices[i]
+                                if (v.isActive) {
+                                    if (renderedSynth < maxVoicesToRender || v.isInStealFade) {
+                                        v.renderSample(
+                                            cutoffNorm = smoothCutoff,
+                                            modResOffset = modRes,
+                                            modDetuneOffset = modDetune,
+                                            modPitchSemis = modPitch,
+                                            flutterRateMul = flutterRateMul,
+                                            outPair = voiceOut
+                                        )
+                                        mixL += voiceOut[0]
+                                        mixR += voiceOut[1]
+                                        renderedSynth++
+                                    }
+                                }
+                            }
+                            val sfGain = sf2Mix
+                            val maxSf2 = if (isGuarded) 8 else MAX_SF2_VOICES
+                            var renderedSf2 = 0
+                            for (i in 0 until MAX_SF2_VOICES) {
+                                val sf = sf2Voices[i]
+                                if (sf.isActive && (renderedSf2 < maxSf2 || sf.isInStealFade)) {
+                                    sf.renderSample(
+                                        cutoffOffsetNorm = modCut,
                                         modPitchSemis = modPitch,
-                                        flutterRateMul = flutterRateMul,
                                         outPair = voiceOut
                                     )
-                                    mixL += voiceOut[0]
-                                    mixR += voiceOut[1]
+                                    mixL += voiceOut[0] * sfGain
+                                    mixR += voiceOut[1] * sfGain
                                     renderedSynth++
+                                    renderedSf2++
                                 }
                             }
-                        }
-                        val sfGain = sf2Mix
-                        for (i in 0 until MAX_SF2_VOICES) {
-                            val sf = sf2Voices[i]
-                            if (sf.isActive) {
-                                sf.renderSample(
-                                    cutoffOffsetNorm = modCut,
-                                    modPitchSemis = modPitch,
-                                    outPair = voiceOut
-                                )
-                                mixL += voiceOut[0] * sfGain
-                                mixR += voiceOut[1] * sfGain
-                                renderedSynth++
+                            if (frame == subEnd - 1) {
+                                for (p in 0 until 8) padPlayheads[p] = -1f
                             }
-                        }
-                        for (p in 0 until 8) {
-                            padPlayheads[p] = -1f
-                        }
-                        for (sv in samplerVoices) {
-                            if (sv.isActive) {
-                                val s = sv.renderSample()
-                                mixL += s
-                                mixR += s
-                                if (sv.padIndex in 0..7) {
-                                    padPlayheads[sv.padIndex] = sv.normalizedPosition()
+                            for (sv in samplerVoices) {
+                                if (sv.isActive) {
+                                    val s = sv.renderSample()
+                                    mixL += s
+                                    mixR += s
+                                    if (frame == subEnd - 1 && sv.padIndex in 0..7) {
+                                        padPlayheads[sv.padIndex] = sv.normalizedPosition()
+                                    }
                                 }
                             }
+
+                            // Polyphony gain scaling (1 / sqrt(active * 0.6)) keeps chords clean
+                            val targetPolyGain = 1f / sqrt(max(1f, renderedSynth * 0.6f))
+                            smoothPolyGain += (targetPolyGain - smoothPolyGain) * 0.004f
+                            mixL *= smoothPolyGain
+                            mixR *= smoothPolyGain
+
+                            // Atmospheric cassette vinyl floor only when audio is sounding & CPU healthy
+                            if (patch.tapeNoise > 0.02f && !isGuarded && (abs(mixL) + abs(mixR)) > 0.001f) {
+                                val rawN = noiseRng.nextFloat() * 2f - 1f
+                                tapeNoiseLp += (rawN - tapeNoiseLp) * 0.16f
+                                val crackle = if (noiseRng.nextInt(1400) == 0) (rawN * 0.28f) else 0f
+                                val hiss = (tapeNoiseLp * 0.016f + crackle) * patch.tapeNoise
+                                mixL += hiss
+                                mixR += hiss
+                            }
+
+                            spaceProcessor.processFrame(
+                                inL = mixL * 0.62f,
+                                inR = mixR * 0.62f,
+                                scarDrive = effScar,
+                                chorusMix = effChorus,
+                                rainLevel = effRain,
+                                reverbMix = effReverb,
+                                reverbSize = patch.reverbSize,
+                                delayMix = effDelay,
+                                delayTimeSec = delaySec,
+                                delayFeedback = patch.delayFeedback,
+                                fxTapeStop = fxTapeStop,
+                                fxVhs = fxVhs,
+                                fxFreeze = fxFreeze,
+                                fxLightsOut = fxLightsOut,
+                                fxWalkie = fxWalkie,
+                                fxEchoThrow = fxEchoThrow,
+                                fxRain = fxRain,
+                                fxGated = fxGated,
+                                bpm = bpm,
+                                lowCpu = isGuarded,
+                                outPair = fxOut
+                            )
+
+                            val outL = clampFinite(fxOut[0] * smoothGain, -1f, 1f)
+                            val outR = clampFinite(fxOut[1] * smoothGain, -1f, 1f)
+
+                            pcmShort[frame * 2] = (outL * 32767f).toInt().toShort()
+                            pcmShort[frame * 2 + 1] = (outR * 32767f).toInt().toShort()
+
+                            val mono = (outL + outR) * 0.5f
+                            val a = abs(mono)
+                            if (a > blockPeak) blockPeak = a
+
+                            scopeDecim++
+                            if (scopeDecim >= 4) {
+                                scopeDecim = 0
+                                scopeRing[scopeWriteIdx] = mono
+                                scopeWriteIdx = (scopeWriteIdx + 1) % SCOPE_SIZE
+                            }
                         }
                     }
-
-                    // Polyphony gain scaling (Abu Sanj: 1 / sqrt(active * 0.6)) keeps chords clean
-                    val targetPolyGain = 1f / sqrt(max(1f, renderedSynth * 0.6f))
-                    smoothPolyGain += (targetPolyGain - smoothPolyGain) * 0.004f
-                    mixL *= smoothPolyGain
-                    mixR *= smoothPolyGain
-
-                    // Atmospheric cassette vinyl floor only when audio is sounding
-                    if (patch.tapeNoise > 0.02f && !isGuarded && (abs(mixL) + abs(mixR)) > 0.001f) {
-                        val rawN = noiseRng.nextFloat() * 2f - 1f
-                        tapeNoiseLp += (rawN - tapeNoiseLp) * 0.16f
-                        val crackle = if (noiseRng.nextInt(1400) == 0) (rawN * 0.28f) else 0f
-                        val hiss = (tapeNoiseLp * 0.016f + crackle) * patch.tapeNoise
-                        mixL += hiss
-                        mixR += hiss
-                    }
-
-                    spaceProcessor.processFrame(
-                        inL = mixL * 0.62f,
-                        inR = mixR * 0.62f,
-                        scarDrive = effScar,
-                        chorusMix = effChorus,
-                        rainLevel = effRain,
-                        reverbMix = effReverb,
-                        reverbSize = patch.reverbSize,
-                        delayMix = effDelay,
-                        delayTimeSec = delaySec,
-                        delayFeedback = patch.delayFeedback,
-                        fxTapeStop = fxTapeStop,
-                        fxVhs = fxVhs,
-                        fxFreeze = fxFreeze,
-                        fxLightsOut = fxLightsOut,
-                        fxWalkie = fxWalkie,
-                        fxEchoThrow = fxEchoThrow,
-                        fxRain = fxRain,
-                        fxGated = fxGated,
-                        bpm = bpm,
-                        outPair = fxOut
-                    )
-
-                    val outL = clampFinite(fxOut[0] * smoothGain, -1f, 1f)
-                    val outR = clampFinite(fxOut[1] * smoothGain, -1f, 1f)
-
-                    pcmShort[frame * 2] = (outL * 32767f).toInt().toShort()
-                    pcmShort[frame * 2 + 1] = (outR * 32767f).toInt().toShort()
-
-                    val mono = (outL + outR) * 0.5f
-                    val a = abs(mono)
-                    if (a > blockPeak) blockPeak = a
-
-                    scopeDecim++
-                    if (scopeDecim >= 4) {
-                        scopeDecim = 0
-                        scopeRing[scopeWriteIdx] = mono
-                        scopeWriteIdx = (scopeWriteIdx + 1) % SCOPE_SIZE
-                    }
+                    blockOffset = subEnd
                 }
 
                 // Measure real DSP render duration against buffer budget
@@ -844,7 +855,7 @@ class ScarsAudioEngine {
                 }
                 val normGain = (0.88f / maxAmp).coerceAtMost(6f)
                 val normalized = FloatArray(captured.size) { i ->
-                    tanh((captured[i] * normGain).toDouble()).toFloat()
+                    fastTanh(captured[i] * normGain)
                 }
                 val sb = SampleBuffer(normalized, SAMPLE_RATE)
                 setPadBuffer(padIndex, sb)
@@ -1050,6 +1061,20 @@ class ScarsAudioEngine {
         private var bpR = 0f
         private var hammerLp = 0f
 
+        // Precomputed & 16-sample control-rate cached DSP coefficients (low-end ARM optimization)
+        private val invSr = 1f / sampleRate
+        private var ctrlCountdown = 0
+        private var cachedRelCoef = 0.999f
+        private var cachedFilterDecay = 0.999f
+        private var cachedGlideAlpha = 0.05f
+        private var cachedHpfR = 0.98f
+        private var cachedPanL = 0.78f
+        private var cachedPanR = 0.78f
+        private var cachedBendRatio = 1f
+        private var cachedF = 0.3f
+        private var cachedQ = 0.8f
+        private var cachedPianoDecay = 1f
+
         fun trigger(
             voiceKey: Int,
             baseFreq: Float,
@@ -1102,6 +1127,19 @@ class ScarsAudioEngine {
             this.isActive = true
             this.hammerTimer = 0f
             this.filterEnv = 1f
+
+            // Precompute per-note invariant coefficients once at trigger time
+            val relSec = snapRelSec.coerceAtLeast(0.01f)
+            cachedRelCoef = exp((-invSr * 4.5f) / relSec)
+            cachedFilterDecay = exp(-invSr * (1.8f + (1f - snapDecSec / 2.6f) * 3.0f))
+            cachedGlideAlpha = (invSr / snapGlideSec.coerceAtLeast(0.002f)).coerceIn(0.0008f, 1f)
+            cachedHpfR = (1f - (2f * PI.toFloat() * patchSnapshot.hpfHz() * invSr)).coerceIn(0.82f, 0.996f)
+            val pan = (voicePanSign * voicePanAmount * patchSnapshot.voiceSpread).coerceIn(-0.85f, 0.85f)
+            cachedPanL = (1f - pan).coerceIn(0.25f, 1.35f) * 0.78f
+            cachedPanR = (1f + pan).coerceIn(0.25f, 1.35f) * 0.78f
+            cachedBendRatio = 1f
+            cachedPianoDecay = 1f
+            ctrlCountdown = 0
         }
 
         fun updateExpression(bendNorm: Float, slide: Float, pressure: Float) {
@@ -1133,9 +1171,8 @@ class ScarsAudioEngine {
             flutterRateMul: Float,
             outPair: FloatArray
         ) {
-            val dt = 1f / sampleRate
+            val dt = invSr
             val p = snap
-            val relSec = if (fastPanicRel) 0.012f else snapRelSec
 
             // Amplitude ADSR
             when (stage) {
@@ -1156,7 +1193,7 @@ class ScarsAudioEngine {
                 }
                 Stage.SUSTAIN -> env += (p.sustain - env) * 0.002f
                 Stage.RELEASE -> {
-                    val coef = exp((-dt * 4.5f) / relSec.coerceAtLeast(0.01f))
+                    val coef = if (fastPanicRel) 0.991f else cachedRelCoef
                     env *= coef
                     if (env < 0.0008f) {
                         env = 0f
@@ -1184,39 +1221,57 @@ class ScarsAudioEngine {
             smoothBendNorm += (targetBendNorm - smoothBendNorm) * 0.009f
             smoothSlide += (targetSlide - smoothSlide) * 0.008f
             smoothPressure += (targetPressure - smoothPressure) * 0.006f
-            val glideAlpha = (dt / snapGlideSec.coerceAtLeast(0.002f)).coerceIn(0.0008f, 1f)
-            glideFreq += (baseFreq - glideFreq) * glideAlpha
+            glideFreq += (baseFreq - glideFreq) * cachedGlideAlpha
+            filterEnv *= cachedFilterDecay
 
-            filterEnv *= exp(-dt * (1.8f + (1f - snapDecSec / 2.6f) * 3.0f))
+            // Update expensive transcendentals (pow/sin/exp) at control rate (every 16 samples ≈ 2.75 kHz)
+            if (ctrlCountdown <= 0) {
+                ctrlCountdown = 15
+                val mpeBendSemis = smoothBendNorm * p.mpeBendSemitones + modPitchSemis
+                cachedBendRatio = 2f.pow(mpeBendSemis / 12f)
+                cachedPianoDecay = exp(-hammerTimer * (0.9f + (baseFreq * 0.00133f))).coerceIn(0.15f, 1f)
+
+                val mpeFilterOffset = (smoothSlide - 0.5f) * 0.52f
+                val modCutoff = (
+                    cutoffNorm + mpeFilterOffset +
+                        filterEnv * p.filterEnvAmount * 0.42f +
+                        p.vintageDrift * vintageCutoffOff
+                    ).coerceIn(0.03f, 0.98f)
+                val cutoffHz = (140f * 92f.pow(modCutoff)).coerceIn(120f, 13500f)
+                cachedF = (2f * fastSinUnit(cutoffHz * invSr * 0.5)).coerceIn(0.01f, 0.85f)
+                val effRes = (p.filterRes + modResOffset).coerceIn(0f, 0.88f)
+                cachedQ = (1f - effRes * 0.86f).coerceIn(0.16f, 1f)
+            } else {
+                ctrlCountdown--
+            }
 
             // Pressure-driven MPE vibrato + Tape wow/flutter + POLY MOD pitch envelope
-            phaseFlutter += (1.45 * flutterRateMul) / sampleRate
-            phaseVib += (5.4 * if (flutterRateMul > 1.1f) 1.0 else 1.0) / sampleRate
+            phaseFlutter += (1.45 * flutterRateMul) * invSr
+            phaseVib += 5.4 * invSr
             if (phaseFlutter >= 1.0) phaseFlutter -= 1.0
             if (phaseVib >= 1.0) phaseVib -= 1.0
 
-            val flutterMod = p.flutter * 0.009f * sin(2.0 * PI * phaseFlutter).toFloat()
+            val flutterMod = p.flutter * 0.009f * fastSinUnit(phaseFlutter)
             val vibDepth = smoothPressure * smoothPressure * 0.014f
-            val vibMod = vibDepth * sin(2.0 * PI * phaseVib).toFloat()
+            val vibMod = vibDepth * fastSinUnit(phaseVib)
             val polyPitchMod = filterEnv * p.polyMod * 0.024f
             val vintageOffset = p.vintageDrift * vintagePitchMul
 
-            val mpeBendSemis = smoothBendNorm * p.mpeBendSemitones + modPitchSemis
-            val bendRatio = 2f.pow(mpeBendSemis / 12f)
-            val freq = (glideFreq * bendRatio * (1f + flutterMod + vibMod + polyPitchMod + vintageOffset))
+            val freq = (glideFreq * cachedBendRatio * (1f + flutterMod + vibMod + polyPitchMod + vintageOffset))
                 .coerceIn(24f, 11000f)
 
-            // 1. Felt Piano Harmonic Core
-            phasePiano += freq / sampleRate
+            // 1. Felt Piano Harmonic Core (fastSinUnit removes 4x libm sin() per sample)
+            val freqInc = freq * invSr.toDouble()
+            phasePiano += freqInc
             if (phasePiano >= 1.0) phasePiano -= 1.0
-            val p2 = phasePiano * 2.0 * PI
-            val pianoDecay = exp(-hammerTimer * (0.9f + (baseFreq / 750f))).coerceIn(0.15f, 1f)
+            val pianoDecay = cachedPianoDecay
+            val pd2 = pianoDecay * pianoDecay
             val brightBoost = 0.65f + smoothSlide * 0.85f
             val pianoTone = (
-                sin(p2).toFloat() * 0.62f +
-                    sin(p2 * 2.0012).toFloat() * 0.28f * pianoDecay * brightBoost +
-                    sin(p2 * 3.0035).toFloat() * 0.14f * pianoDecay * pianoDecay * brightBoost +
-                    sin(p2 * 4.008).toFloat() * 0.06f * pianoDecay * pianoDecay * pianoDecay * brightBoost
+                fastSinUnit(phasePiano) * 0.62f +
+                    fastSinUnit(phasePiano * 2.0012) * 0.28f * pianoDecay * brightBoost +
+                    fastSinUnit(phasePiano * 3.0035) * 0.14f * pd2 * brightBoost +
+                    fastSinUnit(phasePiano * 4.008) * 0.06f * pd2 * pianoDecay * brightBoost
                 )
 
             hammerTimer += dt
@@ -1230,9 +1285,9 @@ class ScarsAudioEngine {
             // 2. Detuned Stereo Unison Pad Bed
             val effDetune = (p.detune + modDetuneOffset).coerceIn(0f, 1f)
             val spread = 0.0015f + effDetune * 0.015f
-            phasePad1 += (freq * (1f - spread)) / sampleRate
-            phasePad2 += (freq * (1f + spread)) / sampleRate
-            phasePad3 += (freq * 1.0006f) / sampleRate
+            phasePad1 += freqInc * (1.0 - spread)
+            phasePad2 += freqInc * (1.0 + spread)
+            phasePad3 += freqInc * 1.0006
             if (phasePad1 >= 1.0) phasePad1 -= 1.0
             if (phasePad2 >= 1.0) phasePad2 -= 1.0
             if (phasePad3 >= 1.0) phasePad3 -= 1.0
@@ -1245,53 +1300,37 @@ class ScarsAudioEngine {
             val padR = saw2 * 0.44f + tri3 * 0.34f + saw1 * 0.18f
 
             // 3. Warm analog Sub oscillator
-            phaseSub += (freq * 0.5f) / sampleRate
+            phaseSub += freqInc * 0.5
             if (phaseSub >= 1.0) phaseSub -= 1.0
-            val sub = sin(2.0 * PI * phaseSub).toFloat() * p.subLevel * 0.45f
+            val sub = fastSinUnit(phaseSub) * p.subLevel * 0.45f
 
             val mpePadBloom = 0.72f + smoothPressure * 0.45f
-            val rawL = (pianoTone * pianoDecay + hammer) * p.pianoLevel * 0.65f +
-                padL * p.padLevel * 0.58f * mpePadBloom + sub
-            val rawR = (pianoTone * pianoDecay + hammer) * p.pianoLevel * 0.65f +
-                padR * p.padLevel * 0.58f * mpePadBloom + sub
+            val pianoMix = (pianoTone * pianoDecay + hammer) * p.pianoLevel * 0.65f
+            val padGain = p.padLevel * 0.58f * mpePadBloom
+            val rawL = pianoMix + padL * padGain + sub
+            val rawR = pianoMix + padR * padGain + sub
 
             // 4. Cascaded 1-pole HPF (cleans mud like Problem 6)
-            val hpfR = (1f - (2f * PI.toFloat() * p.hpfHz() / sampleRate)).coerceIn(0.82f, 0.996f)
-            val cleanL = hpfR * (hpfPrevOutL + rawL - hpfPrevInL)
+            val cleanL = cachedHpfR * (hpfPrevOutL + rawL - hpfPrevInL)
             hpfPrevInL = rawL
             hpfPrevOutL = if (cleanL.isFinite()) cleanL else 0f
-            val cleanR = hpfR * (hpfPrevOutR + rawR - hpfPrevInR)
+            val cleanR = cachedHpfR * (hpfPrevOutR + rawR - hpfPrevInR)
             hpfPrevInR = rawR
             hpfPrevOutR = if (cleanR.isFinite()) cleanR else 0f
 
-            // 5. Resonant SVF Low-Pass Filter with MPE Y-Slide + Vintage offset + Mod Matrix
-            val mpeFilterOffset = (smoothSlide - 0.5f) * 0.52f
-            val modCutoff = (
-                cutoffNorm + mpeFilterOffset +
-                    filterEnv * p.filterEnvAmount * 0.42f +
-                    p.vintageDrift * vintageCutoffOff
-                ).coerceIn(0.03f, 0.98f)
-            val cutoffHz = (140f * 92f.pow(modCutoff)).coerceIn(120f, 13500f)
-            val f = (2f * sin(PI * cutoffHz / sampleRate).toFloat()).coerceIn(0.01f, 0.85f)
-            val effRes = (p.filterRes + modResOffset).coerceIn(0f, 0.88f)
-            val q = (1f - effRes * 0.86f).coerceIn(0.16f, 1f)
+            // 5. Resonant SVF Low-Pass Filter with cached coefficients
+            val hpL = hpfPrevOutL - lpL - cachedQ * bpL
+            bpL = clampFinite(bpL + cachedF * hpL, -3f, 3f)
+            lpL = clampFinite(lpL + cachedF * bpL, -3f, 3f)
 
-            val hpL = hpfPrevOutL - lpL - q * bpL
-            bpL = clampFinite(bpL + f * hpL, -3f, 3f)
-            lpL = clampFinite(lpL + f * bpL, -3f, 3f)
-
-            val hpR = hpfPrevOutR - lpR - q * bpR
-            bpR = clampFinite(bpR + f * hpR, -3f, 3f)
-            lpR = clampFinite(lpR + f * bpR, -3f, 3f)
+            val hpR = hpfPrevOutR - lpR - cachedQ * bpR
+            bpR = clampFinite(bpR + cachedF * hpR, -3f, 3f)
+            lpR = clampFinite(lpR + cachedF * bpR, -3f, 3f)
 
             // 6. Problem 6 Voice Spread stereo panning + MPE pressure gain bloom
-            val pan = (voicePanSign * voicePanAmount * p.voiceSpread).coerceIn(-0.85f, 0.85f)
-            val gainL = (1f - pan).coerceIn(0.25f, 1.35f) * 0.78f
-            val gainR = (1f + pan).coerceIn(0.25f, 1.35f) * 0.78f
-
             val amp = env * velocity * (0.42f + smoothPressure * 0.14f)
-            var outL = lpL * amp * gainL
-            var outR = lpR * amp * gainR
+            var outL = lpL * amp * cachedPanL
+            var outR = lpR * amp * cachedPanR
 
             // Blend previous tail cleanly during 6ms anti-click steal/retrigger crossfade
             if (stealFadeLeft > 0) {
@@ -1310,7 +1349,7 @@ class ScarsAudioEngine {
 
         private fun softSaw(p: Double): Float {
             val saw = (p * 2.0 - 1.0).toFloat()
-            val sine = sin(p * 2.0 * PI).toFloat()
+            val sine = fastSinUnit(p)
             return saw * 0.60f + sine * 0.40f
         }
     }

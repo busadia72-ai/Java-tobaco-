@@ -89,12 +89,12 @@ fun MpeGridPad(
     onMpeExpression: (voiceKey: Int, bendNorm: Float, slideNorm: Float, pressureNorm: Float) -> Unit,
     onMpeNoteOff: (voiceKey: Int) -> Unit,
     onActiveVoicesChanged: (List<MpeVoiceState>) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    cols: Int = 4,
+    rows: Int = 4,
+    rowStep: Int = 3,
+    classicNoteStyle: Boolean = false
 ) {
-    val cols = 4
-    val rows = 4
-    // Row step = 3 scale degrees (comfortable fourth-like isomorphic grid with larger thumb targets)
-    val rowStep = 3
 
     val curMaqam by rememberUpdatedState(maqam)
     val curRoot by rememberUpdatedState(rootMidi)
@@ -134,41 +134,77 @@ fun MpeGridPad(
         )
     }
 
-    // Pre-measure static cell labels per maqam so fast slides cause zero font-layout overhead
-    val cachedLabels = remember(maqam.id) {
+    // Pre-measure static cell labels per maqam/root/mode so fast slides cause zero font-layout overhead
+    val noteNames12 = remember { arrayOf("C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B") }
+    val cachedLabels = remember(maqam.id, rootMidi, cols, rows, rowStep, classicNoteStyle) {
         val len = maqam.centsOffsets.size.coerceAtLeast(1)
         Array(rows) { r ->
             Array(cols) { c ->
                 val deg = ((rows - 1) - r) * rowStep + c
-                val label = maqam.badgeForDegree(deg)
                 val isTonic = maqam.isTonic(deg)
                 val isAnchor = maqam.isFifthOrFourth(deg)
-                val hasQuarter = label.contains("½")
-                val octTxt = "O${(deg / len) + 1}"
+                val badgeRaw = maqam.badgeForDegree(deg)
+                val hasQuarter = badgeRaw.contains("½")
+
+                val floatMidi = maqam.floatMidiForDegree(rootMidi, deg)
+                val nearestMidi = kotlin.math.round(floatMidi).toInt()
+                val pc = ((nearestMidi % 12) + 12) % 12
+                val octNum = (nearestMidi / 12) - 1
+                val centsDiff = (floatMidi - nearestMidi) * 100f
+                val microSuffix = when {
+                    centsDiff > 25f -> "½♯"
+                    centsDiff < -25f -> "½♭"
+                    else -> ""
+                }
+                val noteLabel = "${noteNames12[pc]}$microSuffix$octNum"
+
+                val mainTxt = if (classicNoteStyle) noteLabel else badgeRaw
+                val octTxt = if (classicNoteStyle) {
+                    if (isTonic) "ROOT" else ""
+                } else {
+                    "O${(deg / len) + 1}"
+                }
                 val subTxt = when {
+                    classicNoteStyle && microSuffix.isNotEmpty() -> "¼ تون"
+                    classicNoteStyle -> ""
                     hasQuarter -> "¼ تون"
                     isTonic -> "ROOT"
                     isAnchor -> "ANCH"
                     else -> "${deg + 1}"
                 }
+
+                val mainColor = when {
+                    classicNoteStyle && isTonic -> StudioWell
+                    isTonic -> ScarAmber
+                    hasQuarter || microSuffix.isNotEmpty() -> ScarAmber.copy(alpha = 0.94f)
+                    classicNoteStyle -> BoneWhite.copy(alpha = 0.92f)
+                    isAnchor -> MistCyan
+                    else -> BoneWhite.copy(alpha = 0.90f)
+                }
+
                 Triple(
-                    textMeasurer.measure(octTxt, style = subStyle.copy(color = if (isTonic) ScarAmber.copy(alpha = 0.85f) else SlateMuted.copy(alpha = 0.72f))),
                     textMeasurer.measure(
-                        label,
+                        octTxt,
+                        style = subStyle.copy(
+                            color = if (classicNoteStyle && isTonic) StudioWell.copy(alpha = 0.72f)
+                            else if (isTonic) ScarAmber.copy(alpha = 0.85f)
+                            else SlateMuted.copy(alpha = 0.72f)
+                        )
+                    ),
+                    textMeasurer.measure(
+                        mainTxt,
                         style = badgeStyle.copy(
-                            color = when {
-                                isTonic -> ScarAmber
-                                hasQuarter -> ScarAmber.copy(alpha = 0.94f)
-                                isAnchor -> MistCyan
-                                else -> BoneWhite.copy(alpha = 0.90f)
-                            }
+                            fontSize = if (classicNoteStyle) 15.sp else 13.sp,
+                            fontWeight = if (classicNoteStyle) FontWeight.Bold else FontWeight.SemiBold,
+                            color = mainColor
                         )
                     ),
                     textMeasurer.measure(
                         subTxt,
                         style = subStyle.copy(
                             color = when {
-                                hasQuarter -> ScarAmber.copy(alpha = 0.88f)
+                                classicNoteStyle && isTonic -> StudioWell.copy(alpha = 0.78f)
+                                hasQuarter || microSuffix.isNotEmpty() -> ScarAmber.copy(alpha = 0.88f)
                                 isTonic -> ScarAmber
                                 isAnchor -> MistCyan.copy(alpha = 0.82f)
                                 else -> SlateMuted
@@ -206,7 +242,7 @@ fun MpeGridPad(
             .padding(6.dp)
             .testTag("mpe_grid_pad")
             .semantics {
-                contentDescription = "MPE 4 by 4 playing squares tuned to ${maqam.nameEn} maqam with per-finger smoothed pitch bend, timbre slide, and pressure"
+                contentDescription = "MPE $cols by $rows playing squares tuned to ${maqam.nameEn} maqam with per-finger smoothed pitch bend, timbre slide, and pressure"
             }
     ) {
         val totalW = constraints.maxWidth.toFloat().coerceAtLeast(1f)
@@ -352,17 +388,20 @@ fun MpeGridPad(
                         val corner = CornerRadius(12.dp.toPx())
 
                         val baseColor = when {
-                            isActive -> if (isTonic) ScarAmber.copy(alpha = 0.66f) else MistCyan.copy(alpha = 0.56f)
+                            isActive -> if (isTonic) ScarAmber else MistCyan.copy(alpha = 0.62f)
+                            classicNoteStyle && isTonic -> BoneWhite.copy(alpha = 0.92f)
                             isTonic -> ScarAmber.copy(alpha = 0.20f)
-                            isAnchor -> MistCyan.copy(alpha = 0.14f)
-                            hasQuarter -> ScarAmber.copy(alpha = 0.09f)
+                            isAnchor && !classicNoteStyle -> MistCyan.copy(alpha = 0.14f)
+                            hasQuarter -> ScarAmber.copy(alpha = 0.11f)
+                            classicNoteStyle -> StudioDeckElevated
                             else -> StudioDeck
                         }
                         val borderColor = when {
                             isActive -> BoneWhite
+                            classicNoteStyle && isTonic -> ScarAmber
                             isTonic -> ScarAmber
-                            isAnchor -> MistCyan.copy(alpha = 0.68f)
-                            hasQuarter -> ScarAmber.copy(alpha = 0.52f)
+                            hasQuarter -> ScarAmber.copy(alpha = 0.56f)
+                            isAnchor && !classicNoteStyle -> MistCyan.copy(alpha = 0.68f)
                             else -> StudioBezel
                         }
 
@@ -381,24 +420,28 @@ fun MpeGridPad(
                         )
 
                         val (octLayout, badgeLayout, subLayout) = cachedLabels[r][c]
-                        drawText(
-                            textLayoutResult = octLayout,
-                            topLeft = Offset(left + 6.dp.toPx(), top + 4.dp.toPx())
-                        )
+                        if (octLayout.size.width > 0) {
+                            drawText(
+                                textLayoutResult = octLayout,
+                                topLeft = Offset(left + 6.dp.toPx(), top + 4.dp.toPx())
+                            )
+                        }
                         drawText(
                             textLayoutResult = badgeLayout,
                             topLeft = Offset(
                                 left + (w - badgeLayout.size.width) / 2f,
-                                top + (h - badgeLayout.size.height) / 2f - 2.dp.toPx()
+                                top + (h - badgeLayout.size.height) / 2f - if (subLayout.size.width > 0) 2.dp.toPx() else 0f
                             )
                         )
-                        drawText(
-                            textLayoutResult = subLayout,
-                            topLeft = Offset(
-                                left + (w - subLayout.size.width) / 2f,
-                                top + h - subLayout.size.height - 5.dp.toPx()
+                        if (subLayout.size.width > 0) {
+                            drawText(
+                                textLayoutResult = subLayout,
+                                topLeft = Offset(
+                                    left + (w - subLayout.size.width) / 2f,
+                                    top + h - subLayout.size.height - 5.dp.toPx()
+                                )
                             )
-                        )
+                        }
                     }
                 }
 

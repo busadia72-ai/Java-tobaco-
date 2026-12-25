@@ -239,6 +239,7 @@ fun PhosphorOscilloscope(
     contentDesc: String = "Live audio waveform oscilloscope"
 ) {
     val samples = remember { FloatArray(128) }
+    val wavePath = remember { Path() }
     var tick by remember { mutableIntStateOf(0) }
     var peak by remember { mutableFloatStateOf(0f) }
 
@@ -247,7 +248,7 @@ fun PhosphorOscilloscope(
             audioEngine.readScopeSnapshot(samples)
             peak = audioEngine.currentPeak()
             tick++
-            delay(33L)
+            delay(50L) // Smooth 20fps header scope — saves GPU/battery on low-end phones
         }
     }
 
@@ -282,24 +283,24 @@ fun PhosphorOscilloscope(
                 )
             }
 
-            // Build oscilloscope path
-            val path = Path()
+            // Build oscilloscope path without allocating
+            wavePath.reset()
             val stepX = w / (samples.size - 1).coerceAtLeast(1)
             for (i in samples.indices) {
                 val x = i * stepX
                 val y = (midY - samples[i] * (h * 0.44f)).coerceIn(2f, h - 2f)
-                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                if (i == 0) wavePath.moveTo(x, y) else wavePath.lineTo(x, y)
             }
 
             // Outer phosphor glow
             drawPath(
-                path = path,
+                path = wavePath,
                 color = traceColor.copy(alpha = 0.28f),
                 style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
             )
             // Crisp trace line
             drawPath(
-                path = path,
+                path = wavePath,
                 color = traceColor,
                 style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
             )
@@ -326,6 +327,8 @@ fun AdsrCurveVisualizer(
     modifier: Modifier = Modifier,
     color: Color = ScarAmber
 ) {
+    val fillPath = remember { Path() }
+    val linePath = remember { Path() }
     Canvas(
         modifier = modifier
             .clip(RoundedCornerShape(10.dp))
@@ -344,21 +347,21 @@ fun AdsrCurveVisualizer(
         val total = (aW + dW + sW + rW).coerceAtLeast(1f)
         val scale = w / total
 
-        val p0 = Offset(pad, baseY)
-        val p1 = Offset(pad + aW * scale, pad)
+        val p0x = pad
+        val p1x = pad + aW * scale
+        val p1y = pad
         val sY = pad + (1f - sustain.coerceIn(0f, 1f)) * h
-        val p2 = Offset(p1.x + dW * scale, sY)
-        val p3 = Offset(p2.x + sW * scale, sY)
-        val p4 = Offset(pad + w, baseY)
+        val p2x = p1x + dW * scale
+        val p3x = p2x + sW * scale
+        val p4x = pad + w
 
-        val fillPath = Path().apply {
-            moveTo(p0.x, p0.y)
-            lineTo(p1.x, p1.y)
-            lineTo(p2.x, p2.y)
-            lineTo(p3.x, p3.y)
-            lineTo(p4.x, p4.y)
-            close()
-        }
+        fillPath.reset()
+        fillPath.moveTo(p0x, baseY)
+        fillPath.lineTo(p1x, p1y)
+        fillPath.lineTo(p2x, sY)
+        fillPath.lineTo(p3x, sY)
+        fillPath.lineTo(p4x, baseY)
+        fillPath.close()
         drawPath(
             path = fillPath,
             brush = Brush.verticalGradient(
@@ -368,23 +371,29 @@ fun AdsrCurveVisualizer(
             )
         )
 
-        val linePath = Path().apply {
-            moveTo(p0.x, p0.y)
-            lineTo(p1.x, p1.y)
-            lineTo(p2.x, p2.y)
-            lineTo(p3.x, p3.y)
-            lineTo(p4.x, p4.y)
-        }
+        linePath.reset()
+        linePath.moveTo(p0x, baseY)
+        linePath.lineTo(p1x, p1y)
+        linePath.lineTo(p2x, sY)
+        linePath.lineTo(p3x, sY)
+        linePath.lineTo(p4x, baseY)
         drawPath(
             path = linePath,
             color = color,
             style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
         )
 
-        listOf(p1, p2, p3).forEach { pt ->
-            drawCircle(color = StudioWell, radius = 4.5.dp.toPx(), center = pt)
-            drawCircle(color = color, radius = 3.dp.toPx(), center = pt)
-        }
+        val outerR = 4.5.dp.toPx()
+        val innerR = 3.dp.toPx()
+        val c1 = Offset(p1x, p1y)
+        val c2 = Offset(p2x, sY)
+        val c3 = Offset(p3x, sY)
+        drawCircle(color = StudioWell, radius = outerR, center = c1)
+        drawCircle(color = color, radius = innerR, center = c1)
+        drawCircle(color = StudioWell, radius = outerR, center = c2)
+        drawCircle(color = color, radius = innerR, center = c2)
+        drawCircle(color = StudioWell, radius = outerR, center = c3)
+        drawCircle(color = color, radius = innerR, center = c3)
     }
 }
 

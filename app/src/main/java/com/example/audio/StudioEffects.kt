@@ -146,6 +146,7 @@ class StereoSpaceProcessor(private val sampleRate: Int) {
         fxRain: Boolean,
         fxGated: Boolean,
         bpm: Int,
+        lowCpu: Boolean = false,
         outPair: FloatArray
     ) {
         // 1. Offworld synthesized stereo rain bed
@@ -169,26 +170,26 @@ class StereoSpaceProcessor(private val sampleRate: Int) {
         val srcL = inL + rL
         val srcR = inR + rR
 
-        // 2. Analog scar saturation (Problem 6 warm harmonic thickening)
+        // 2. Analog scar saturation (fast rational tanh — 10x faster than Math.tanh on low-end ARM)
         val effDrive = (scarDrive + if (fxVhs) 0.26f else 0f).coerceIn(0f, 1.2f)
         val driveGain = 1f + effDrive * 2.1f
         val satL = if (effDrive > 0.01f) {
-            tanh((srcL * driveGain).toDouble()).toFloat() / (1f + effDrive * 0.42f)
+            fastTanh(srcL * driveGain) / (1f + effDrive * 0.42f)
         } else srcL
         val satR = if (effDrive > 0.01f) {
-            tanh((srcR * driveGain).toDouble()).toFloat() / (1f + effDrive * 0.42f)
+            fastTanh(srcR * driveGain) / (1f + effDrive * 0.42f)
         } else srcR
 
-        // 3. BBD Stereo Chorus (warm analog modulation)
+        // 3. BBD Stereo Chorus (auto-bypassed under lowCpu guard to save weak CPUs)
         var postChorusL = satL
         var postChorusR = satR
-        if (chorusMix > 0.01f || fxVhs) {
+        if (!lowCpu && (chorusMix > 0.01f || fxVhs)) {
             val effChorus = (chorusMix + if (fxVhs) 0.35f else 0f).coerceIn(0f, 1f)
             chorusBufL[chorusWriteIdx] = satL
             chorusBufR[chorusWriteIdx] = satR
             chorusLfoPhase += 0.62 / sampleRate
             if (chorusLfoPhase >= 1.0) chorusLfoPhase -= 1.0
-            val lfo = sin(2.0 * PI * chorusLfoPhase).toFloat()
+            val lfo = fastSinUnit(chorusLfoPhase)
             val modDepth = if (fxVhs) 210f else 135f
             val delayL = (310f + lfo * modDepth).coerceIn(20f, (chorusSize - 4).toFloat())
             val delayR = (340f - lfo * modDepth).coerceIn(20f, (chorusSize - 4).toFloat())
@@ -228,11 +229,13 @@ class StereoSpaceProcessor(private val sampleRate: Int) {
 
         var revL = 0f
         var revR = 0f
-        for (i in combsL.indices) {
+        val combCount = if (lowCpu) 4 else combsL.size
+        for (i in 0 until combCount) {
             revL += combsL[i].process(revInL, roomFb, damp)
             revR += combsR[i].process(revInR, roomFb, damp)
         }
-        for (i in allpassL.indices) {
+        val apCount = if (lowCpu) 2 else allpassL.size
+        for (i in 0 until apCount) {
             revL = allpassL[i].process(revL)
             revR = allpassR[i].process(revR)
         }
@@ -330,7 +333,7 @@ class StereoSpaceProcessor(private val sampleRate: Int) {
     private fun softLimit(x: Float): Float {
         if (!x.isFinite()) return 0f
         val ax = abs(x)
-        return if (ax < 0.72f) x else tanh(x.toDouble()).toFloat()
+        return if (ax < 0.72f) x else fastTanh(x)
     }
 
     private class CombFilter(size: Int) {
@@ -376,4 +379,25 @@ class StereoSpaceProcessor(private val sampleRate: Int) {
 
 fun clampFinite(v: Float, min: Float = -2f, max: Float = 2f): Float {
     return if (v.isFinite()) v.coerceIn(min, max) else 0f
+}
+
+/**
+ * Fast Padé rational tanh approximation — ~10x faster than Math.tanh on weak ARM CPUs
+ * with smooth analog soft-clipping behavior and zero NaN risk.
+ */
+fun fastTanh(x: Float): Float {
+    if (!x.isFinite()) return 0f
+    if (x < -3f) return -1f
+    if (x > 3f) return 1f
+    val x2 = x * x
+    return x * (27f + x2) / (27f + 9f * x2)
+}
+
+/**
+ * Fast parabolic sine approximation on phase in [0, 1) — ideal for LFOs, flutter, and vibrato.
+ */
+fun fastSinUnit(phase01: Double): Float {
+    var x = (phase01 - 0.5).toFloat() * 2f // -1..+1
+    x = if (x > 0f) 4f * x * (1f - x) else 4f * x * (1f + x)
+    return 0.225f * (x * abs(x) - x) + x
 }

@@ -85,14 +85,25 @@ fun SynthScreen(
         }
     }
 
-    // Sample live control-rate Mod Matrix activity LEDs at ~12Hz
+    // Sample live control-rate Mod Matrix activity LEDs at ~10Hz only when values meaningfully move
     val modLevelsState = remember { mutableStateOf(FloatArray(4)) }
     LaunchedEffect(viewModel) {
         val scratch = FloatArray(4)
+        var last = FloatArray(4)
         while (true) {
             viewModel.audioEngine.readModSlotLevels(scratch)
-            modLevelsState.value = scratch.copyOf()
-            delay(80L)
+            var changed = false
+            for (i in 0 until 4) {
+                if (kotlin.math.abs(scratch[i] - last[i]) > 0.015f) {
+                    changed = true
+                    break
+                }
+            }
+            if (changed) {
+                last = scratch.copyOf()
+                modLevelsState.value = last
+            }
+            delay(100L)
         }
     }
 

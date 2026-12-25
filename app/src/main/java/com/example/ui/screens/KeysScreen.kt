@@ -20,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -167,7 +168,7 @@ fun KeysScreen(
                     )
                 }
 
-                // Quick Surface Switcher: MPE Grid / Piano
+                // Quick Surface Switcher: 4×6 Smart Scale Pads / 4×4 MPE / Classic Piano
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
@@ -175,12 +176,22 @@ fun KeysScreen(
                         .border(1.dp, StudioBezel, RoundedCornerShape(10.dp))
                 ) {
                     IconButton(
+                        onClick = { viewModel.setPlaySurfaceMode(PlaySurfaceMode.SCALE_PADS_24) },
+                        modifier = Modifier.testTag("mode_scale_pads_24_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Apps,
+                            contentDescription = "4 by 6 smart scale playing pads",
+                            tint = if (state.playSurfaceMode == PlaySurfaceMode.SCALE_PADS_24) ScarAmber else SlateMuted
+                        )
+                    }
+                    IconButton(
                         onClick = { viewModel.setPlaySurfaceMode(PlaySurfaceMode.MPE_GRID) },
                         modifier = Modifier.testTag("mode_mpe_grid_button")
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.GridOn,
-                            contentDescription = "MPE playing grid",
+                            contentDescription = "4 by 4 MPE playing grid",
                             tint = if (state.playSurfaceMode == PlaySurfaceMode.MPE_GRID) ScarAmber else SlateMuted
                         )
                     }
@@ -190,7 +201,7 @@ fun KeysScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Piano,
-                            contentDescription = "Piano keyboard",
+                            contentDescription = "Classic piano keyboard",
                             tint = if (state.playSurfaceMode == PlaySurfaceMode.PIANO_KEYS) MistCyan else SlateMuted
                         )
                     }
@@ -384,57 +395,59 @@ fun KeysScreen(
             }
         }
 
-        // Macro Performance Knobs Row
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = StudioDeck,
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(1.dp, StudioBezel, RoundedCornerShape(12.dp))
-        ) {
-            Row(
+        // Macro Performance Knobs Row (tucked away on 4x6 pads so all 24 pads stay large & playable)
+        if (state.playSurfaceMode != PlaySurfaceMode.SCALE_PADS_24) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = StudioDeck,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
+                    .border(1.dp, StudioBezel, RoundedCornerShape(12.dp))
             ) {
-                RotaryKnob(
-                    label = "Scar",
-                    value = patch.scarDrive,
-                    defaultValue = 0.34f,
-                    accentColor = ScarAmber,
-                    knobSize = 42.dp,
-                    onValueChange = { v -> viewModel.updatePatchParam { it.copy(scarDrive = v) } }
-                )
-                RotaryKnob(
-                    label = "Space",
-                    value = patch.reverbMix,
-                    defaultValue = 0.62f,
-                    accentColor = MistCyan,
-                    knobSize = 42.dp,
-                    onValueChange = { v -> viewModel.updatePatchParam { it.copy(reverbMix = v) } }
-                )
-                RotaryKnob(
-                    label = "Drift",
-                    value = patch.vintageDrift,
-                    defaultValue = 0.32f,
-                    accentColor = ScarAmber,
-                    knobSize = 42.dp,
-                    onValueChange = { v -> viewModel.updatePatchParam { it.copy(vintageDrift = v) } }
-                )
-                RotaryKnob(
-                    label = "Tone",
-                    value = patch.filterCutoff,
-                    defaultValue = 0.56f,
-                    accentColor = MistCyan,
-                    knobSize = 42.dp,
-                    valueFormatter = {
-                        val hz = (140f * Math.pow(92.0, it.toDouble())).roundToInt()
-                        if (hz >= 1000) "${(hz / 100) / 10f}k" else "$hz"
-                    },
-                    onValueChange = { v -> viewModel.updatePatchParam { it.copy(filterCutoff = v) } }
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RotaryKnob(
+                        label = "Scar",
+                        value = patch.scarDrive,
+                        defaultValue = 0.34f,
+                        accentColor = ScarAmber,
+                        knobSize = 42.dp,
+                        onValueChange = { v -> viewModel.updatePatchParam { it.copy(scarDrive = v) } }
+                    )
+                    RotaryKnob(
+                        label = "Space",
+                        value = patch.reverbMix,
+                        defaultValue = 0.62f,
+                        accentColor = MistCyan,
+                        knobSize = 42.dp,
+                        onValueChange = { v -> viewModel.updatePatchParam { it.copy(reverbMix = v) } }
+                    )
+                    RotaryKnob(
+                        label = "Drift",
+                        value = patch.vintageDrift,
+                        defaultValue = 0.32f,
+                        accentColor = ScarAmber,
+                        knobSize = 42.dp,
+                        onValueChange = { v -> viewModel.updatePatchParam { it.copy(vintageDrift = v) } }
+                    )
+                    RotaryKnob(
+                        label = "Tone",
+                        value = patch.filterCutoff,
+                        defaultValue = 0.56f,
+                        accentColor = MistCyan,
+                        knobSize = 42.dp,
+                        valueFormatter = {
+                            val hz = (140f * Math.pow(92.0, it.toDouble())).roundToInt()
+                            if (hz >= 1000) "${(hz / 100) / 10f}k" else "$hz"
+                        },
+                        onValueChange = { v -> viewModel.updatePatchParam { it.copy(filterCutoff = v) } }
+                    )
+                }
             }
         }
 
@@ -506,7 +519,7 @@ fun KeysScreen(
                 modifier = Modifier.testTag("hold_latch_button")
             )
 
-            if (state.playSurfaceMode == PlaySurfaceMode.MPE_GRID) {
+            if (state.playSurfaceMode != PlaySurfaceMode.PIANO_KEYS) {
                 val lead = state.activeMpeVoices.firstOrNull()
                 Surface(
                     onClick = viewModel::cycleMpeBendRange,
@@ -570,41 +583,67 @@ fun KeysScreen(
         }
 
         // Main Playable Expressive Instrument Surface
-        if (state.playSurfaceMode == PlaySurfaceMode.MPE_GRID) {
-            MpeGridPad(
-                maqam = state.activeMaqam,
-                rootMidi = rootMidi,
-                mpeBendSemitones = patch.mpeBendSemitones,
-                onMpeNoteOn = viewModel::onMpeNoteOn,
-                onMpeExpression = viewModel::onMpeExpression,
-                onMpeNoteOff = viewModel::onMpeNoteOff,
-                onActiveVoicesChanged = viewModel::onActiveMpeVoicesChanged,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .padding(bottom = 6.dp)
-            )
-        } else {
-            XyMacroPad(
-                xValue = state.xyX,
-                yValue = state.xyY,
-                onValueChange = viewModel::onXyPadDrag,
-                contentDesc = stringResource(R.string.cd_xy_pad),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(0.55f)
-            )
-            PlayablePianoKeyboard(
-                baseOctave = state.baseOctave,
-                activeMidiNotes = state.activeMidiNotes,
-                onNoteOn = viewModel::notePressed,
-                onNoteOff = viewModel::noteReleased,
-                onMpeSlide = viewModel::onPianoMpeSlide,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(0.95f)
-                    .padding(bottom = 6.dp)
-            )
+        when (state.playSurfaceMode) {
+            PlaySurfaceMode.SCALE_PADS_24 -> {
+                MpeGridPad(
+                    maqam = state.activeMaqam,
+                    rootMidi = rootMidi,
+                    mpeBendSemitones = patch.mpeBendSemitones,
+                    onMpeNoteOn = viewModel::onMpeNoteOn,
+                    onMpeExpression = viewModel::onMpeExpression,
+                    onMpeNoteOff = viewModel::onMpeNoteOff,
+                    onActiveVoicesChanged = viewModel::onActiveMpeVoicesChanged,
+                    cols = 4,
+                    rows = 6,
+                    rowStep = 4,
+                    classicNoteStyle = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(bottom = 6.dp)
+                )
+            }
+            PlaySurfaceMode.MPE_GRID -> {
+                MpeGridPad(
+                    maqam = state.activeMaqam,
+                    rootMidi = rootMidi,
+                    mpeBendSemitones = patch.mpeBendSemitones,
+                    onMpeNoteOn = viewModel::onMpeNoteOn,
+                    onMpeExpression = viewModel::onMpeExpression,
+                    onMpeNoteOff = viewModel::onMpeNoteOff,
+                    onActiveVoicesChanged = viewModel::onActiveMpeVoicesChanged,
+                    cols = 4,
+                    rows = 4,
+                    rowStep = 3,
+                    classicNoteStyle = false,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(bottom = 6.dp)
+                )
+            }
+            PlaySurfaceMode.PIANO_KEYS -> {
+                XyMacroPad(
+                    xValue = state.xyX,
+                    yValue = state.xyY,
+                    onValueChange = viewModel::onXyPadDrag,
+                    contentDesc = stringResource(R.string.cd_xy_pad),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(0.55f)
+                )
+                PlayablePianoKeyboard(
+                    baseOctave = state.baseOctave,
+                    activeMidiNotes = state.activeMidiNotes,
+                    onNoteOn = viewModel::notePressed,
+                    onNoteOff = viewModel::noteReleased,
+                    onMpeSlide = viewModel::onPianoMpeSlide,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(0.95f)
+                        .padding(bottom = 6.dp)
+                )
+            }
         }
     }
 }
