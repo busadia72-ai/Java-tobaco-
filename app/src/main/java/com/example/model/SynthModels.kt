@@ -10,7 +10,8 @@ enum class StudioTab(val label: String) {
 }
 
 enum class PlaySurfaceMode(val label: String) {
-    MPE_GRID("MPE Grid"),
+    SCALE_PADS_24("4×6 Pads"),
+    MPE_GRID("4×4 MPE"),
     PIANO_KEYS("Piano")
 }
 
@@ -472,7 +473,7 @@ data class SequencerTrack(
 
 data class StudioUiState(
     val activeTab: StudioTab = StudioTab.KEYS,
-    val playSurfaceMode: PlaySurfaceMode = PlaySurfaceMode.MPE_GRID,
+    val playSurfaceMode: PlaySurfaceMode = PlaySurfaceMode.SCALE_PADS_24,
     val activeMaqam: MaqamScale = MaqamLibrary.rast,
     val maqamRootOffset: Int = 0, // 0 = C, 2 = D, 9 = A, etc.
     val patches: List<SynthPatch> = FactoryPatches.all,
