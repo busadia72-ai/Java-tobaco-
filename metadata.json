@@ -1,0 +1,6 @@
+{
+  "name": "Scars Synth",
+  "description": "Polyphonic synthesizer and 8-pad live sampler workstation featuring the atmospheric Badlab Scars felt piano pad engine.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

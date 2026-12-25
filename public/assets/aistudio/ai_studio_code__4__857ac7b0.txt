@@ -1,0 +1,72 @@
+{
+  "abuSanjExperiment": 1,
+  "name": "دوزنة الهاتف المتوازنة (أداء + مصفوفة)",
+  "colors": {
+    "bg": "#090A0F",
+    "card": "#11131A",
+    "tint": "#171A24",
+    "ink": "#F3EEE1",
+    "mute": "#A39D8E",
+    "line": "#2A2D3B",
+    "ac": "#D2AE62",
+    "on": "#0A0B10"
+  },
+  "scale": "راست",
+  "root": 0,
+  "bpm": 96,
+  "engine": 16,
+  "p": {
+    "w1": "sawtooth",
+    "w2": "triangle",
+    "oct2": 0,
+    "det": 7,
+    "mix2": 0.4,
+    "sub": 0.2,
+    "noise": 0,
+    "cut": 2800,
+    "res": 1.6,
+    "fenv": 1800,
+    "fmode": "l4p",
+    "a": 0.005,
+    "d": 0.7,
+    "s": 0.55,
+    "r": 0.45,
+    "fa": 0.005,
+    "fd": 0.4,
+    "fs": 0.35,
+    "fr": 0.4,
+    "ch": 0.15,
+    "dm": 0.12,
+    "rev": 0.22,
+    "rsz": 1.0,
+    "dr": 0,
+    "bc": 0,
+    "fl": 0,
+    "uni": 0,
+    "vaUni": 0,
+    "mv": 4,
+    "spread": 0.5,
+    "slp": 0,
+    "comp": 280,
+    "compV": 1
+  },
+  "matrix": {
+    "s": [
+      ["vel", "cut", 0.5, "lin"],
+      ["key", "cut", 0.25, "lin"],
+      ["lfoA", "det", 0.15, "lin"],
+      ["m1", "rev", 0.35, "lin"],
+      ["none", "cut", 0, "lin"],
+      ["none", "cut", 0, "lin"],
+      ["none", "cut", 0, "lin"],
+      ["none", "cut", 0, "lin"]
+    ],
+    "m": [0.3, 0, 0, 0, 0, 0, 0, 0],
+    "sh": ["sin", "tri"]
+  },
+  "tuning": {
+    "perfLv": 1,
+    "v201compOff": true,
+    "v216Off": false
+  }
+}

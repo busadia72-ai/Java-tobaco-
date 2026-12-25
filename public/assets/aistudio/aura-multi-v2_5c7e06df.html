@@ -1,0 +1,2578 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>AURA-MULTI V2 — FM1 + محركات + مستشعرات + مصفوفة تعديل</title>
+<style>
+  :root { --bg:#0d1117; --panel:#161b22; --border:#30363d; --text:#e6edf3;
+          --accent:#58a6ff; --green:#3fb950; --red:#f85149; --amber:#d29922;
+          --purple:#bc8cff; --muted:#8b949e; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font:13px/1.5 system-ui,-apple-system,sans-serif; padding:12px; }
+  h1 { font-size:16px; margin:0 0 12px; color:var(--accent); display:flex;
+       justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:12px; }
+  .panel { background:var(--panel); border:1px solid var(--border);
+           border-radius:10px; padding:12px; }
+  .panel h2 { font-size:13px; margin:0 0 10px; display:flex;
+              justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
+  .row { display:flex; justify-content:space-between; align-items:center;
+         margin:6px 0; font-size:12px; gap:8px; }
+  .row label { color:var(--muted); }
+  .row output { color:var(--accent); font-variant-numeric:tabular-nums; }
+  input[type=range] { width:100%; accent-color:var(--accent); }
+  select { background:#0d1117; color:var(--text); border:1px solid var(--border);
+           border-radius:6px; padding:5px 8px; font-size:12px; max-width:100%; }
+  button { background:var(--green); color:#fff; border:0; padding:5px 12px;
+           border-radius:6px; cursor:pointer; font-size:12px; font-weight:600; }
+  button.stop { background:var(--red); }
+  button.ghost { background:transparent; border:1px solid var(--border); color:var(--text); }
+  button.active-toggle { background:var(--accent); color:#0d1117; border-color:var(--accent); }
+  .master { margin-top:12px; }
+  .status { font-size:11px; color:var(--muted); margin-top:6px; }
+
+  /* ================= FACTORY PRESETS BAR ================= */
+  .presets-bar { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
+  .preset-btn {
+    background:#0d1117; color:var(--text); border:1px solid var(--border);
+    border-radius:16px; padding:4px 10px; font-size:11px; font-weight:500;
+    cursor:pointer; transition:border-color .12s, background .12s;
+  }
+  .preset-btn:hover { border-color:var(--accent); }
+  .preset-btn.selected { background:#1f6feb33; border-color:var(--accent); color:var(--accent); }
+
+  /* ================= SF2 LOADER BAR ================= */
+  .sf2-bar {
+    display:flex; flex-wrap:wrap; gap:8px; align-items:center;
+    background:#0d1117; border:1px solid var(--border); border-radius:8px;
+    padding:8px 10px; margin-bottom:10px;
+  }
+  .sf2-file-label {
+    display:inline-flex; align-items:center; gap:6px;
+    background:#238636; color:#fff; padding:5px 10px; border-radius:6px;
+    font-size:12px; font-weight:600; cursor:pointer;
+  }
+  .sf2-file-label input { display:none; }
+  .sf2-info { font-size:11px; color:var(--muted); }
+
+  /* ================= BANDLAB MPE PADS (4 PER ROW) ================= */
+  .pads-panel { margin-bottom:12px; border-color:#388bfd55; }
+  .pads-toolbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; }
+  .ctrl-group { display:flex; align-items:center; gap:5px; background:#0d1117;
+                border:1px solid var(--border); border-radius:8px; padding:4px 8px; }
+  .ctrl-group span { font-size:11px; color:var(--muted); }
+  .mpe-monitor { display:flex; flex-wrap:wrap; gap:10px; font-size:11px; color:var(--muted);
+                 background:#0d1117; border:1px solid var(--border); border-radius:8px;
+                 padding:6px 10px; margin-bottom:10px; font-variant-numeric:tabular-nums; }
+  .mpe-monitor b { color:var(--accent); }
+  .pads-grid {
+    display:grid;
+    grid-template-columns:repeat(4, minmax(0, 1fr));
+    gap:8px;
+    user-select:none;
+    -webkit-user-select:none;
+    touch-action:none;
+  }
+  .pad {
+    position:relative;
+    height:86px;
+    border-radius:10px;
+    background:linear-gradient(160deg, #1f2630 0%, #141920 100%);
+    border:1px solid #30363d;
+    display:flex;
+    flex-direction:column;
+    justify-content:space-between;
+    padding:7px 8px;
+    cursor:pointer;
+    overflow:hidden;
+    touch-action:none;
+    transition:border-color .08s, box-shadow .08s, transform .06s;
+  }
+  .pad.root { border-color:#d2992288; background:linear-gradient(160deg, #27231a 0%, #16181d 100%); }
+  .pad.quarter { border-color:#bc8cff88; }
+  .pad.oct2 { box-shadow:inset 0 2px 0 rgba(88,166,255,.35); }
+  .pad.active {
+    border-color:var(--accent);
+    box-shadow:0 0 18px rgba(88,166,255,.45), inset 0 0 14px rgba(88,166,255,.25);
+    transform:scale(.97);
+  }
+  .pad-top { display:flex; justify-content:space-between; align-items:center; font-size:10px; color:var(--muted); z-index:2; }
+  .pad-badge { padding:1px 4px; border-radius:4px; background:#0d1117aa; font-size:9px; }
+  .pad.root .pad-badge { color:var(--amber); }
+  .pad.quarter .pad-badge { color:var(--purple); }
+  .pad-note { font-size:14px; font-weight:700; color:var(--text); text-align:center; z-index:2; }
+  .pad-sub { font-size:10px; color:var(--muted); text-align:center; z-index:2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .pad-y-bar {
+    position:absolute; left:0; right:0; bottom:0; height:0%;
+    background:linear-gradient(to top, rgba(63,185,80,.38), rgba(88,166,255,.22));
+    pointer-events:none; z-index:1;
+  }
+  .pad-xy-dot {
+    position:absolute; width:12px; height:12px; border-radius:50%;
+    background:#fff; box-shadow:0 0 8px var(--accent);
+    transform:translate(-50%,-50%); pointer-events:none; display:none; z-index:3;
+  }
+  .pad.active .pad-xy-dot { display:block; }
+
+  /* ================= MATRIX / SENSORS PANEL ================= */
+  .matrix-panel { border-color:#bc8cff55; margin-bottom:12px; }
+  .sens-bar { display:flex; flex-wrap:wrap; gap:6px; align-items:center;
+              background:#0d1117; border:1px solid var(--border); border-radius:8px;
+              padding:8px 10px; margin-bottom:10px; }
+  .sens-readouts { display:flex; flex-wrap:wrap; gap:10px; font-size:11px; color:var(--muted);
+                   background:#0d1117; border:1px solid var(--border); border-radius:8px;
+                   padding:6px 10px; margin-bottom:10px; font-variant-numeric:tabular-nums; }
+  .sens-readouts b { color:var(--green); }
+  .slot-row { display:grid; grid-template-columns:1.1fr 0.8fr 1.2fr 1.4fr 0.9fr;
+              gap:6px; align-items:center; margin:5px 0; font-size:11px; }
+  .slot-row select { width:100%; font-size:11px; padding:4px 6px; }
+  .slot-row input[type=range] { width:100%; }
+  .slot-head { color:var(--muted); font-size:10px; }
+  .step-editor { display:grid; grid-template-columns:repeat(16,1fr); gap:3px; margin:6px 0; }
+  .step-editor input[type=range] { width:100%; height:56px; writing-mode:vertical-lr; direction:ltr; }
+  .gate-editor { display:grid; grid-template-columns:repeat(16,1fr); gap:3px; margin:6px 0; }
+  .gate-editor button { padding:6px 0; font-size:10px; background:#21262d; border:1px solid var(--border); color:var(--muted); }
+  .gate-editor button.on { background:var(--accent); color:#0d1117; border-color:var(--accent); }
+  .macro-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin:6px 0; }
+  .macro-item { background:#0d1117; border:1px solid var(--border); border-radius:8px; padding:6px; }
+  .macro-item span { font-size:10px; color:var(--muted); display:block; text-align:center; }
+</style>
+</head>
+<body>
+
+<h1>
+  <span>🎛️ AURA-MULTI V2 — FM1 الهجين + مربعات MPE + SF2 + مستشعرات + مصفوفة تعديل حيّة</span>
+  <span style="font-size:11px;color:var(--muted)">One-Euro · فيبوناتشي · بصمة مقام · بلا طقطقة</span>
+</h1>
+
+<div class="panel pads-panel" id="padsPanel">
+  <h2>
+    <span>🎹 مربعات العزف (BandLab MPE — أوكتافان / 4 مربعات في السطر)</span>
+    <div style="display:flex;gap:6px;">
+      <button id="btn_hold" class="ghost" title="تثبيت النغمات (Latch)">Hold</button>
+      <button id="btn_panic" class="ghost" title="إيقاف جميع الأصوات">Panic ⏹</button>
+    </div>
+  </h2>
+
+  <div class="presets-bar" id="presetsBar"></div>
+
+  <div class="sf2-bar">
+    <label class="sf2-file-label">
+      📂 تحميل ملف SF2
+      <input type="file" id="in_sf2_file" accept=".sf2,.SF2">
+    </label>
+    <select id="sel_sf2_preset" style="min-width:190px;"></select>
+    <span class="sf2-info" id="sf2_status">البنك الداخلي جاهز — أو اختر ملف .sf2 من جهازك</span>
+  </div>
+
+  <div class="pads-toolbar">
+    <div class="ctrl-group">
+      <span>المقام / الطبع:</span>
+      <select id="sel_scale"></select>
+    </div>
+    <div class="ctrl-group">
+      <span>الركوز:</span>
+      <select id="sel_root"></select>
+    </div>
+    <div class="ctrl-group">
+      <span>الأوكتاف:</span>
+      <select id="sel_oct">
+        <option value="2">Oct 2-3</option>
+        <option value="3" selected>Oct 3-4</option>
+        <option value="4">Oct 4-5</option>
+        <option value="5">Oct 5-6</option>
+      </select>
+    </div>
+    <div class="ctrl-group">
+      <span>المحرك:</span>
+      <select id="sel_target">
+        <option value="mpepoly" selected>MPE Poly (20 صوتاً)</option>
+        <option value="fm1">FM1 Hybrid (2-OSC)</option>
+        <option value="sf2">SF2 SoundFont</option>
+        <option value="aurafm">AURA-FM</option>
+        <option value="fm6">FM6 (DX7-style)</option>
+        <option value="drone">Drone</option>
+        <option value="ambient">Ambient (Gen)</option>
+      </select>
+    </div>
+    <div class="ctrl-group">
+      <span>مدى Bend:</span>
+      <select id="sel_bend">
+        <option value="2">±2 st</option>
+        <option value="12" selected>±12 st</option>
+        <option value="24">±24 st</option>
+        <option value="48">±48 st</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="mpe-monitor">
+    <span>الأصوات النشطة: <b id="mpe_voices">0</b></span>
+    <span>القناة: <b id="mpe_ch">-</b></span>
+    <span>X (Bend): <b id="mpe_x">0.00 st</b></span>
+    <span>Y (CC74): <b id="mpe_y">64</b></span>
+    <span>Z (Pressure): <b id="mpe_z">0</b></span>
+    <span>MIDI: <b id="mpe_midi">في الانتظار</b></span>
+  </div>
+
+  <div class="pads-grid" id="padsGrid"></div>
+</div>
+
+<!-- ================= المصفوفة + المستشعرات + المعالجة الرياضية ================= -->
+<div class="panel matrix-panel" id="matrixPanel">
+  <h2>
+    <span>🧠 المصفوفة + المستشعرات + المعالجة الرياضية (من استوديو أبو صنج)</span>
+    <span style="font-size:11px;color:var(--muted)" id="matrixStatus">0 مسارات نشطة</span>
+  </h2>
+
+  <div class="sens-bar">
+    <button id="btn_sens_mic" class="ghost">🎙 ميكروفون</button>
+    <button id="btn_sens_tilt" class="ghost">📐 إمالة</button>
+    <button id="btn_sens_cam" class="ghost">📷 كاميرا/حركة</button>
+    <button id="btn_sens_weather" class="ghost">🌦 طقس</button>
+    <button id="btn_fib" class="ghost" title="تقريب أزمنة الأغلفة لقيم فيبوناتشي + LFO × φ">🌀 فيبوناتشي</button>
+    <button id="btn_fp_reset" class="ghost" title="تصفير بصمة المقام">↺ تصفير البصمة</button>
+    <button id="btn_fp_apply" class="ghost" title="تحليل النغمات العزفتها واقتراح المقام والركوز">🎼 اقتراح المقام</button>
+  </div>
+
+  <div class="sens-readouts">
+    <span>🎙 Mic: <b id="ro_mic">0.00</b></span>
+    <span>📈 Mic Env: <b id="ro_micenv">0.00</b></span>
+    <span>📐 TiltX: <b id="ro_tiltx">0.50</b></span>
+    <span>📐 TiltY: <b id="ro_tilty">0.50</b></span>
+    <span>📷 Cam: <b id="ro_cam">0.00</b></span>
+    <span>🌦 Weather: <b id="ro_weather">—</b></span>
+    <span>🎼 البصمة: <b id="ro_fp">لا بصمة بعد</b></span>
+  </div>
+
+  <div class="row"><label>🎚 الماكرو (8 خانات — تُقرأ كمصدر macro1..8 في المصفوفة)</label></div>
+  <div class="macro-grid" id="macroGrid"></div>
+
+  <div class="row">
+    <label>⏱ BPM لمزامنة Step LFO / Trance Gate</label>
+    <output id="out_bpm">96</output>
+  </div>
+  <input type="range" id="in_bpm" min="40" max="200" step="1" value="96">
+
+  <div class="row"><label>🎛 Step LFO (16 خطوة)</label></div>
+  <div class="step-editor" id="stepEditor"></div>
+  <div class="row"><label>🚪 Trance Gate (16 خطوة)</label></div>
+  <div class="gate-editor" id="gateEditor"></div>
+
+  <div class="row" style="margin-top:8px;">
+    <span class="slot-head">المصدر</span>
+    <span class="slot-head">المحرك</span>
+    <span class="slot-head">المعامل</span>
+    <span class="slot-head">المقدار ±</span>
+    <span class="slot-head">One-Euro β</span>
+  </div>
+  <div id="slotsHost"></div>
+
+  <div class="status" id="matrixHelp">فعّل مستشعرًا ثم اسحب مقدارًا في أي خانة: القيمة = الأساس × (1 ± مقدار×المصدر). One-Euro ينعم الإشارة الحسية بلا اهتزاز.</div>
+</div>
+
+<div class="grid" id="enginesGrid"></div>
+
+<div class="panel master">
+  <h2>Master & Brain</h2>
+  <div class="row"><label>Master Level</label>
+    <output id="out_master">0.80</output></div>
+  <input type="range" id="in_master" min="0" max="1" step="0.01" value="0.8">
+  <div class="row" style="margin-top:10px;">
+    <label>Generative Brain</label>
+    <button id="btn_brain" class="ghost">▶ تشغيل</button>
+  </div>
+  <div class="status" id="status">اضغط أي مربع عزف أو زر ▶ لبدء الصوت فوراً</div>
+</div>
+
+<script>
+'use strict';
+
+// =====================================================================
+// 1. EVENT BUS & HELPERS
+// =====================================================================
+class EventBus {
+  constructor() { this._m = new Map(); }
+  on(e, cb) { (this._m.get(e) ?? this._m.set(e, new Set()).get(e)).add(cb);
+              return () => this.off(e, cb); }
+  off(e, cb) { this._m.get(e)?.delete(cb); }
+  emit(e, d) {
+    this._m.get(e)?.forEach(cb => { try { cb(d); } catch(x){ console.error(x); } });
+    this._m.get('*')?.forEach(cb => { try { cb({e,d}); } catch(x){} });
+  }
+}
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+function midiToFreq(midiFloat) {
+  return 440 * Math.pow(2, (midiFloat - 69) / 12);
+}
+
+// ---- One Euro Filter (Casiez et al. 2012) — تنعيم حساسات بلا تأخير تقريباً ----
+class OneEuroFilter {
+  constructor(beta = 1.0, minCutoff = 1.0) {
+    this.beta = beta; this.minCutoff = minCutoff;
+    this.x = null; this.dx = 0; this.t = null;
+  }
+  _alpha(cutoff, dt) { const tau = 1 / (2 * Math.PI * cutoff); return 1 / (1 + tau / dt); }
+  filter(x, t) {
+    if (this.x == null) { this.x = x; this.dx = 0; this.t = t; return x; }
+    const dt = Math.max(1e-4, t - this.t); this.t = t;
+    const ad = this._alpha(1 / (1 + this.beta), dt);
+    this.dx += ad * ((x - this.x) / dt - this.dx);
+    const c = this.minCutoff + this.beta * Math.abs(this.dx);
+    const ax = this._alpha(c, dt);
+    this.x += ax * (x - this.x);
+    return this.x;
+  }
+}
+
+// ---- هندسة فيبوناتشي: تقريب أزمنة الأغلفة لأقرب قيمة فيبوناتشي (ms) ----
+const FIB_MS = [1, 1, 2, 3, 5, 8, 13, 21, 34, 55];
+const PHI = 1.6180339887;
+function fibMs(ms) {
+  return FIB_MS.reduce((a, b) => Math.abs(b - ms) < Math.abs(a - ms) ? b : a);
+}
+
+// =====================================================================
+// 2. BASE ENGINE (الواجهة الموحدة بلا طقطقة)
+// =====================================================================
+class BaseEngine {
+  constructor(ctx, opts = {}) {
+    this.ctx = ctx;
+    this.id = opts.id || 'base';
+    this.name = opts.name || 'Base';
+    this.params = {};
+    this._started = false;
+    this._built = false;
+    this._gate = null;
+    this._masterOut = null;
+  }
+
+  _build() { throw new Error('Subclass must implement _build()'); }
+
+  start() {
+    if (this._started) return;
+    this._build();
+    if (this.ctx.state === 'suspended') this.ctx.resume();
+    this._rampGate(1, 0.08);
+    this._started = true;
+    this._onStart?.();
+  }
+
+  stop() {
+    if (!this._started) return;
+    this._rampGate(0, 0.15);
+    this._started = false;
+    this._onStop?.();
+  }
+
+  _rampGate(target, time) {
+    const g = this._gate.gain;
+    const t = this.ctx.currentTime;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(g.value, t);
+    g.linearRampToValueAtTime(target, t + time);
+  }
+
+  noteOn(midi, velocity = 1, ch = 2) {}
+  noteOff(midi, ch = 2) {}
+  setMPE(ch, mpeData) {}
+
+  setParam(id, value) {
+    if (!(id in this.params)) { console.warn(`[${this.id}] unknown: ${id}`); return; }
+    this.params[id] = value;
+    this._applyParam(id, value);
+  }
+  getParam(id) { return this.params[id] ?? null; }
+  getParamList() { return Object.keys(this.params); }
+  _applyParam(id, value) {}
+
+  getOutput() { this._build(); return this._masterOut; }
+  connectTo(node) {
+    this._build();
+    try { this._masterOut.disconnect(); } catch(_) {}
+    this._masterOut.connect(node);
+  }
+  disconnectOutput() {
+    if (!this._masterOut) return;
+    try { this._masterOut.disconnect(); } catch(_) {}
+    this._masterOut.connect(this.ctx.destination);
+  }
+  dispose() { this.stop(); try { this._masterOut?.disconnect(); } catch(_) {} }
+}
+
+// =====================================================================
+// 3. MPE POLY ENGINE — 20 صوتاً + حماية نهايات الوايف
+// =====================================================================
+const WAVE_TYPES = ['sawtooth', 'triangle', 'sine', 'square'];
+
+class MPEPolyEngine extends BaseEngine {
+  constructor(ctx, opts = {}) {
+    super(ctx, { ...opts, id: 'mpepoly', name: 'MPE Poly (20-Voice Tail-Safe)' });
+    this.params = {
+      waveform: 0,      // 0:saw, 1:tri, 2:sine, 3:square
+      modRatio: 2.0,
+      modIndex: 40,
+      cutoff: 2400,
+      resonance: 2.0,
+      attack: 0.015,
+      release: 0.45,
+      masterLevel: 0.70
+    };
+    this._voices = [];
+  }
+
+  _build() {
+    if (this._built) return; this._built = true;
+    const c = this.ctx;
+    const preMix = c.createGain();
+    const gate = c.createGain(); gate.gain.value = 0;
+    const masterOut = c.createGain(); masterOut.gain.value = this.params.masterLevel;
+
+    for (let i = 0; i < 20; i++) {
+      const carrier = c.createOscillator(); carrier.type = 'sawtooth';
+      carrier.frequency.value = 220;
+      const mod = c.createOscillator(); mod.type = 'sine';
+      mod.frequency.value = 440;
+      const modGain = c.createGain(); modGain.gain.value = this.params.modIndex;
+
+      const filter = c.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = this.params.cutoff;
+      filter.Q.value = this.params.resonance;
+
+      const envGain = c.createGain();
+      envGain.gain.value = 0;
+
+      mod.connect(modGain);
+      modGain.connect(carrier.frequency);
+      carrier.connect(filter);
+      filter.connect(envGain);
+      envGain.connect(preMix);
+
+      carrier.start();
+      mod.start();
+
+      this._voices.push({
+        active: false, releaseUntil: 0, ch: -1, baseMidi: 60,
+        lastUsed: 0, snap: { ...this.params },
+        carrier, mod, modGain, filter, envGain
+      });
+    }
+
+    preMix.connect(gate);
+    gate.connect(masterOut);
+    masterOut.connect(c.destination);
+
+    this._gate = gate;
+    this._masterOut = masterOut;
+  }
+
+  applyPreset(presetParams) {
+    for (const [k, v] of Object.entries(presetParams)) {
+      if (k in this.params) this.params[k] = v;
+    }
+    const now = this.ctx.currentTime;
+    const targetWave = WAVE_TYPES[Math.round(this.params.waveform)] || 'sawtooth';
+    for (const v of this._voices) {
+      if (!v.active && now >= v.releaseUntil && v.carrier.type !== targetWave) {
+        v.carrier.type = targetWave;
+      }
+    }
+  }
+
+  noteOn(midi, vel = 0.85, ch = 2) {
+    if (!this._started) this.start();
+    const t = this.ctx.currentTime;
+
+    let v = this._voices.find(x => !x.active && t >= x.releaseUntil);
+    if (!v) {
+      const releasing = this._voices.filter(x => !x.active);
+      const pool = releasing.length ? releasing : this._voices;
+      v = pool.reduce((a, b) => (a.lastUsed < b.lastUsed ? a : b));
+    }
+
+    v.snap = { ...this.params };
+    v.active = true;
+    v.releaseUntil = Infinity;
+    v.ch = ch;
+    v.baseMidi = midi;
+    v.lastUsed = performance.now();
+
+    const wave = WAVE_TYPES[Math.round(v.snap.waveform)] || 'sawtooth';
+    if (v.carrier.type !== wave) {
+      v.envGain.gain.setTargetAtTime(0, t, 0.003);
+      v.carrier.type = wave;
+    }
+
+    const f = midiToFreq(midi);
+    v.carrier.frequency.setTargetAtTime(f, t, 0.004);
+    v.mod.frequency.setTargetAtTime(f * v.snap.modRatio, t, 0.004);
+    v.filter.frequency.setTargetAtTime(v.snap.cutoff, t, 0.008);
+    v.filter.Q.setTargetAtTime(v.snap.resonance, t, 0.008);
+    v.modGain.gain.setTargetAtTime(v.snap.modIndex, t, 0.008);
+
+    const g = v.envGain.gain;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(g.value, t);
+    g.linearRampToValueAtTime(Math.max(0.08, vel) * 0.30, t + Math.max(0.004, v.snap.attack));
+  }
+
+  setMPE(ch, { bendSemitones = 0, timbre = 0.5, pressure = 0.8 } = {}) {
+    const t = this.ctx.currentTime;
+    for (const v of this._voices) {
+      if (!v.active || v.ch !== ch) continue;
+      const f = midiToFreq(v.baseMidi + bendSemitones);
+      v.carrier.frequency.setTargetAtTime(f, t, 0.012);
+      v.mod.frequency.setTargetAtTime(f * v.snap.modRatio, t, 0.012);
+
+      const cut = Math.max(80, Math.min(14000, v.snap.cutoff * (0.2 + timbre * 2.4)));
+      v.filter.frequency.setTargetAtTime(cut, t, 0.015);
+      v.modGain.gain.setTargetAtTime(v.snap.modIndex * (0.2 + timbre * 2.2), t, 0.015);
+
+      const lvl = (0.12 + pressure * 0.88) * 0.30;
+      v.envGain.gain.setTargetAtTime(lvl, t, 0.02);
+    }
+  }
+
+  noteOff(midi, ch = 2) {
+    const t = this.ctx.currentTime;
+    for (const v of this._voices) {
+      if (!v.active) continue;
+      if (ch != null ? v.ch === ch : Math.abs(v.baseMidi - midi) < 0.01) {
+        v.active = false;
+        const rel = Math.max(0.03, v.snap.release);
+        v.releaseUntil = t + rel * 2.5;
+        const g = v.envGain.gain;
+        g.cancelScheduledValues(t);
+        g.setValueAtTime(g.value, t);
+        g.setTargetAtTime(0, t, rel / 3);
+      }
+    }
+  }
+
+  _applyParam(id, v) {
+    if (!this._built) return;
+    const t = this.ctx.currentTime, S = 0.03;
+    if (id === 'masterLevel') {
+      this._masterOut.gain.setTargetAtTime(v, t, S);
+    } else if (id === 'waveform') {
+      const wave = WAVE_TYPES[Math.round(v)] || 'sawtooth';
+      this._voices.forEach(vc => {
+        if (!vc.active && t >= vc.releaseUntil) vc.carrier.type = wave;
+      });
+    } else if (id === 'cutoff') {
+      this._voices.forEach(vc => { if (vc.active) { vc.snap.cutoff = v; vc.filter.frequency.setTargetAtTime(v, t, S); } });
+    } else if (id === 'resonance') {
+      this._voices.forEach(vc => { if (vc.active) { vc.snap.resonance = v; vc.filter.Q.setTargetAtTime(v, t, S); } });
+    } else if (id === 'modIndex') {
+      this._voices.forEach(vc => { if (vc.active) { vc.snap.modIndex = v; vc.modGain.gain.setTargetAtTime(v, t, S); } });
+    }
+  }
+}
+
+// =====================================================================
+// 3B. FM1 HYBRID ENGINE — مبني من محرك "أبو صنج" الكلاسيكي:
+//     مذبذبان + FM متقاطع + رينغ مود + ساب + ضجيج + فلتران متسلسلان
+//     + مغلفان ADSR + LFOان + Glide + Unison — بلا ازدواج مع FM6/MPEPoly
+// =====================================================================
+const OSC_TYPES = ['sine', 'triangle', 'sawtooth', 'square'];
+const F2_TYPES  = ['lowpass', 'bandpass', 'highpass'];
+const FM1_MAX_VOICES = 12;
+
+class FM1Engine extends BaseEngine {
+  constructor(ctx, opts = {}) {
+    super(ctx, { ...opts, id: 'fm1', name: 'FM1 Hybrid (2-OSC + FM)' });
+    this.params = {
+      osc1Wave: 2,       // 0 sine · 1 tri · 2 saw · 3 square
+      osc2Wave: 0,
+      osc2Oct: 0,        // -2..+2
+      osc2Detune: 8,     // سنت
+      osc2Level: 0.50,
+      subLevel: 0.25,
+      noiseLevel: 0.00,
+      fmAmount: 0.00,     // عمق FM من osc2 إلى osc1
+      fmRatio: 2.00,     // نسبة مذبذب FM
+      ringLevel: 0.00,   // رينغ مود osc1 × osc2
+      glide: 0.03,       // زمن انزلاق (ث)
+      unison: 1,         // 1..4 مذبذبات إضافية
+      cutoff1: 1800, res1: 4.0, f1Env: 3000, keytrack: 0.0,
+      f2Type: 0, cutoff2: 12000, res2: 0.7,
+      attack: 0.01, decay: 0.30, sustain: 0.60, release: 0.50,
+      filtAtk: 0.01, filtDec: 0.30, filtSus: 0.40, filtRel: 0.40,
+      lfo1Rate: 5.0, lfo1ToFilter: 0.0, lfo1ToPitch: 0.0,
+      lfo2Rate: 3.0, lfo2ToFilter: 0.0, lfo2Vib: 0.0,
+      spread: 0.60,
+      masterLevel: 0.75
+    };
+    this._voices = [];
+    this._voiceCounter = 0;
+  }
+
+  _build() {
+    if (this._built) return; this._built = true;
+    const c = this.ctx;
+    const preMix = c.createGain();
+    const gate = c.createGain(); gate.gain.value = 0;
+    const masterOut = c.createGain(); masterOut.gain.value = this.params.masterLevel;
+
+    // ضجيج مشترك
+    const nLen = c.sampleRate;
+    this._noiseBuf = c.createBuffer(1, nLen, c.sampleRate);
+    const nd = this._noiseBuf.getChannelData(0);
+    for (let i = 0; i < nLen; i++) nd[i] = Math.random() * 2 - 1;
+
+    // LFOان عالميان يغذّيان كل الأصوات عبر صمامات لكل صوت
+    this._lfo1 = c.createOscillator(); this._lfo1.type = 'sine';
+    this._lfo1.frequency.value = this.params.lfo1Rate;
+    this._lfo2 = c.createOscillator(); this._lfo2.type = 'sine';
+    this._lfo2.frequency.value = this.params.lfo2Rate;
+    this._lfo1.start(); this._lfo2.start();
+
+    for (let i = 0; i < FM1_MAX_VOICES; i++) {
+      this._voices.push({
+        active: false, releaseUntil: 0, ch: -1, baseMidi: 60,
+        lastUsed: 0, snap: { ...this.params }, nodes: [], env: null
+      });
+    }
+
+    preMix.connect(gate); gate.connect(masterOut); masterOut.connect(c.destination);
+    this._preMix = preMix;
+    this._gate = gate;
+    this._masterOut = masterOut;
+  }
+
+  _killVoice(v) {
+    for (const n of v.nodes) {
+      try { n.stop?.(); } catch(_) {}
+      try { n.disconnect(); } catch(_) {}
+    }
+    v.nodes = [];
+    v.env = null;
+  }
+
+  noteOn(midi, vel = 0.85, ch = 2) {
+    if (!this._started) this.start();
+    const t = this.ctx.currentTime;
+
+    let v = this._voices.find(x => !x.active && t >= x.releaseUntil);
+    if (!v) {
+      const rel = this._voices.filter(x => !x.active);
+      const pool = rel.length ? rel : this._voices;
+      v = pool.reduce((a, b) => (a.lastUsed < b.lastUsed ? a : b));
+      if (v.active || t < v.releaseUntil) this._killVoice(v);
+    }
+
+    const snap = { ...this.params };
+    if (window.__AURA_FIB__) {
+      // هندسة فيبوناتشي: أزمنة الأغلفة تُقرَّب لأقرب قيمة فيبوناتشي (ms)، وLFO × φ
+      snap.attack  = fibMs(snap.attack  * 1000) / 1000;
+      snap.decay   = fibMs(snap.decay   * 1000) / 1000;
+      snap.release = fibMs(snap.release * 1000) / 1000;
+      snap.filtAtk = fibMs(snap.filtAtk * 1000) / 1000;
+      snap.filtDec = fibMs(snap.filtDec * 1000) / 1000;
+      snap.filtRel = fibMs(snap.filtRel * 1000) / 1000;
+      snap.lfo1Rate *= PHI; snap.lfo2Rate *= PHI;
+    }
+    snap.cutoff1 = Math.min(16000, snap.cutoff1);
+
+    v.snap = snap;
+    v.active = true; v.releaseUntil = Infinity;
+    v.ch = ch; v.baseMidi = midi;
+    v.lastUsed = performance.now();
+
+    const c = this.ctx;
+    const f = midiToFreq(midi);
+    const nodes = [];
+    const mk = (n) => { nodes.push(n); return n; };
+
+    // مذبذب 1 (+ Unison)
+    const un = Math.max(1, Math.min(4, Math.round(snap.unison)));
+    const o1s = [];
+    for (let i = 0; i < un; i++) {
+      const o = mk(c.createOscillator());
+      o.type = OSC_TYPES[Math.round(snap.osc1Wave)] || 'sawtooth';
+      o.frequency.value = f;
+      o.detune.value = (i - (un - 1) / 2) * snap.spread * 25;
+      o.start();
+      o1s.push(o);
+    }
+
+    // مذبذب 2 (مستقل + يصلح كمُضمِّن FM ومُضرِب رينغ)
+    const o2 = mk(c.createOscillator());
+    o2.type = OSC_TYPES[Math.round(snap.osc2Wave)] || 'sine';
+    const f2v = f * Math.pow(2, snap.osc2Oct + snap.osc2Detune / 1200);
+    o2.frequency.value = f2v;
+    o2.start();
+
+    // ساب (-1 أوكتاف) وضجيج
+    const sub = mk(c.createOscillator());
+    sub.type = 'square'; sub.frequency.value = f / 2; sub.start();
+    const nse = mk(c.createBufferSource());
+    nse.buffer = this._noiseBuf; nse.loop = true; nse.start();
+
+    const o2Lvl = mk(c.createGain()); o2Lvl.gain.value = snap.osc2Level;
+    const subG  = mk(c.createGain()); subG.gain.value  = snap.subLevel;
+    const nseG  = mk(c.createGain()); nseG.gain.value  = snap.noiseLevel;
+
+    // FM: o2 يحرّك تردد o1
+    const fmG = mk(c.createGain());
+    fmG.gain.value = snap.fmAmount * f * snap.fmRatio * 0.5;
+    o2.connect(fmG); fmG.connect(o1s[0].frequency);
+
+    // Ring Mod: o1 × o2 (كسب ثنائي القطب)
+    const ring = mk(c.createGain()); ring.gain.value = 0;
+    const ringOut = mk(c.createGain()); ringOut.gain.value = snap.ringLevel;
+    o2.connect(ring.gain);
+    o1s.forEach(o => o.connect(ring));
+
+    // خلط المذبذبات
+    const mix = mk(c.createGain()); mix.gain.value = 1;
+    o1s.forEach(o => o.connect(mix));
+    o2.connect(o2Lvl); o2Lvl.connect(mix);
+    sub.connect(subG); subG.connect(mix);
+    nse.connect(nseG); nseG.connect(mix);
+    ring.connect(ringOut); ringOut.connect(mix);
+
+    // الفلتران المتسلسلان + تتبع لوحة المفاتيح
+    const f1 = mk(c.createBiquadFilter());
+    f1.type = 'lowpass';
+    const base1 = Math.min(16000, snap.cutoff1 + f * snap.keytrack);
+    f1.frequency.value = base1; f1.Q.value = snap.res1;
+
+    const f2 = mk(c.createBiquadFilter());
+    f2.type = F2_TYPES[Math.round(snap.f2Type)] || 'lowpass';
+    f2.frequency.value = snap.cutoff2; f2.Q.value = snap.res2;
+
+    // مغلف الفلتر: يبدأ بقفزة f1Env ثم يستقر على filtSus
+    const fg = f1.frequency;
+    fg.cancelScheduledValues(t);
+    fg.setValueAtTime(Math.max(40, base1 + snap.f1Env * vel), t);
+    fg.linearRampToValueAtTime(Math.max(40, base1 + snap.f1Env * snap.filtSus), t + Math.max(0.005, snap.filtAtk + snap.filtDec));
+
+    // صمامات LFO لكل صوت
+    const lfoT1 = mk(c.createGain()); lfoT1.gain.value = snap.lfo1ToFilter * 1200;
+    const lfoT1b = mk(c.createGain()); lfoT1b.gain.value = snap.lfo1ToPitch * 100;
+    this._lfo1.connect(lfoT1); lfoT1.connect(f1.frequency);
+    this._lfo1.connect(lfoT1b); lfoT1b.connect(o1s[0].detune);
+
+    const lfoT2 = mk(c.createGain()); lfoT2.gain.value = snap.lfo2ToFilter * 1200;
+    const lfoT2b = mk(c.createGain()); lfoT2b.gain.value = snap.lfo2Vib * 50;
+    this._lfo2.connect(lfoT2); lfoT2.connect(f2.frequency);
+    this._lfo2.connect(lfoT2b); lfoT2b.connect(o1s[0].detune);
+
+    // توزيع ستيريو حسب ترتيب الصوت
+    const pan = mk(c.createStereoPanner ? c.createStereoPanner() : c.createGain());
+    if (pan.pan) pan.pan.value = ((this._voiceCounter++ % 2) ? 1 : -1) * snap.spread * 0.7;
+
+    // مغلف الصوت ADSR
+    const env = mk(c.createGain());
+    env.gain.setValueAtTime(0, t);
+    const amp = Math.max(0.08, vel) * 0.30;
+    env.gain.linearRampToValueAtTime(amp, t + Math.max(0.004, snap.attack));
+    env.gain.linearRampToValueAtTime(amp * snap.sustain, t + Math.max(0.004, snap.attack) + Math.max(0.01, snap.decay));
+
+    mix.connect(f1); f1.connect(f2); f2.connect(pan); pan.connect(env); env.connect(this._preMix);
+
+    v.nodes = nodes; v.env = env; v.f1 = f1; v.f2 = f2; v.base1 = base1; v.o1s = o1s;
+    v.amp = amp; v.lfoTaps = [lfoT1, lfoT1b, lfoT2, lfoT2b];
+  }
+
+  setMPE(ch, { bendSemitones = 0, timbre = 0.5, pressure = 0.8 } = {}) {
+    const t = this.ctx.currentTime;
+    for (const v of this._voices) {
+      if (!v.active || v.ch !== ch) continue;
+      const f = midiToFreq(v.baseMidi + bendSemitones);
+      v.o1s.forEach(o => o.frequency.setTargetAtTime(f, t, 0.012));
+      const cut = Math.max(60, Math.min(16000, v.snap.cutoff1 * (0.2 + timbre * 2.4)));
+      v.f1.frequency.setTargetAtTime(cut, t, 0.015);
+      v.env.gain.setTargetAtTime((0.12 + pressure * 0.88) * v.amp, t, 0.02);
+    }
+  }
+
+  noteOff(midi, ch = 2) {
+    const t = this.ctx.currentTime;
+    for (const v of this._voices) {
+      if (!v.active) continue;
+      if (ch != null ? v.ch === ch : Math.abs(v.baseMidi - midi) < 0.01) {
+        v.active = false;
+        const rel = Math.max(0.03, v.snap.release);
+        v.releaseUntil = t + rel * 2.5;
+        const g = v.env.gain;
+        g.cancelScheduledValues(t);
+        g.setValueAtTime(g.value, t);
+        g.setTargetAtTime(0, t, rel / 3);
+        const fg = v.f1.frequency;
+        fg.cancelScheduledValues(t);
+        fg.setValueAtTime(fg.value, t);
+        fg.setTargetAtTime(Math.max(40, v.base1), t, Math.max(0.03, v.snap.filtRel) / 3);
+        setTimeout(() => { if (!v.active) this._killVoice(v); }, rel * 2600 + 150);
+      }
+    }
+  }
+
+  _applyParam(id, v) {
+    if (!this._built) return;
+    const t = this.ctx.currentTime, S = 0.03;
+    const fib = window.__AURA_FIB__ ? PHI : 1;
+    if (id === 'masterLevel') {
+      this._masterOut.gain.setTargetAtTime(v, t, S);
+    } else if (id === 'lfo1Rate') {
+      this._lfo1.frequency.setTargetAtTime(v * fib, t, S);
+    } else if (id === 'lfo2Rate') {
+      this._lfo2.frequency.setTargetAtTime(v * fib, t, S);
+    } else {
+      for (const vc of this._voices) {
+        if (!vc.active) continue;
+        vc.snap[id] = v;
+        const [, tap1, , tap2] = vc.lfoTaps || [];
+        if (id === 'lfo1ToFilter' && tap1) tap1.gain.setTargetAtTime(v * 1200, t, S);
+        if (id === 'lfo1ToPitch' && tap2) tap2.gain.setTargetAtTime(v * 100, t, S);
+        if (id === 'lfo2ToFilter' && vc.lfoTaps[2]) vc.lfoTaps[2].gain.setTargetAtTime(v * 1200, t, S);
+        if (id === 'lfo2Vib' && vc.lfoTaps[3]) vc.lfoTaps[3].gain.setTargetAtTime(v * 50, t, S);
+        if (id === 'cutoff1') vc.f1.frequency.setTargetAtTime(Math.min(16000, v), t, S);
+        if (id === 'res1') vc.f1.Q.setTargetAtTime(v, t, S);
+        if (id === 'cutoff2') vc.f2.frequency.setTargetAtTime(Math.min(16000, v), t, S);
+        if (id === 'res2') vc.f2.Q.setTargetAtTime(v, t, S);
+      }
+    }
+  }
+}
+
+// =====================================================================
+// 4. SF2 SOUNDFONT ENGINE — محلل SF2 حقيقي + بنك داخلي + حماية الذيل
+// =====================================================================
+class SF2Engine extends BaseEngine {
+  constructor(ctx, opts = {}) {
+    super(ctx, { ...opts, id: 'sf2', name: 'SF2 SoundFont' });
+    this.params = {
+      cutoff: 9000,
+      resonance: 0.7,
+      attackScale: 1.0,
+      releaseScale: 1.0,
+      masterLevel: 0.85
+    };
+    this.bankName = 'Built-in Bank';
+    this.presets = [];
+    this.currentPresetIdx = 0;
+    this._samplesPCM = null;
+    this._sampleHeaders = [];
+    this._bufferCache = new Map();
+    this._activeVoices = new Map();
+  }
+
+  _build() {
+    if (this._built) return; this._built = true;
+    const c = this.ctx;
+    const preMix = c.createGain();
+    const gate = c.createGain(); gate.gain.value = 0;
+    const masterOut = c.createGain(); masterOut.gain.value = this.params.masterLevel;
+
+    preMix.connect(gate);
+    gate.connect(masterOut);
+    masterOut.connect(c.destination);
+
+    this._preMix = preMix;
+    this._gate = gate;
+    this._masterOut = masterOut;
+
+    this._initBuiltinBank();
+  }
+
+  _initBuiltinBank() {
+    const sr = this.ctx.sampleRate;
+    const makeSynthSample = (lenSec, fn, loopStartSec = null, loopEndSec = null) => {
+      const len = Math.floor(sr * lenSec);
+      const buf = this.ctx.createBuffer(1, len, sr);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = fn(i / sr, lenSec);
+      return { buf, sr, loop: loopStartSec != null, loopStart: loopStartSec || 0, loopEnd: loopEndSec || lenSec };
+    };
+
+    const f0 = 261.6256;
+    const oudBuf = makeSynthSample(1.8, (t) => {
+      const env = Math.exp(-t * 3.2);
+      return env * (0.55 * Math.sin(2*Math.PI*f0*t) + 0.30 * Math.sin(2*Math.PI*2*f0*t)
+        + 0.18 * Math.sin(2*Math.PI*3*f0*t) * Math.exp(-t*4) + 0.12 * Math.sin(2*Math.PI*4*f0*t) * Math.exp(-t*7));
+    });
+    const epBuf = makeSynthSample(2.0, (t) => {
+      const env = Math.exp(-t * 2.1);
+      return env * (0.65 * Math.sin(2*Math.PI*f0*t) + 0.25 * Math.sin(2*Math.PI*14*f0*t) * Math.exp(-t*18)
+        + 0.20 * Math.sin(2*Math.PI*2*f0*t));
+    });
+    const strBuf = makeSynthSample(1.5, (t) => {
+      let s = 0;
+      for (let h = 1; h <= 6; h++) s += (1 / h) * Math.sin(2 * Math.PI * f0 * h * t + (h % 2) * 0.4);
+      return s * 0.28;
+    }, 0.15, 1.35);
+    const fluteBuf = makeSynthSample(1.5, (t) => {
+      const vib = 1 + 0.004 * Math.sin(2 * Math.PI * 5.2 * t);
+      return 0.55 * Math.sin(2*Math.PI*f0*vib*t) + 0.14 * Math.sin(2*Math.PI*2*f0*vib*t)
+        + (Math.random()*2 - 1) * 0.025;
+    }, 0.2, 1.3);
+
+    this.presets = [
+      { bank: 0, preset: 0, name: 'SF2 Built-in: عود شرقي (Oud)', zones: [{ builtin: oudBuf, root: 60, attack: 0.005, release: 0.65, cutoff: 4200 }] },
+      { bank: 0, preset: 1, name: 'SF2 Built-in: بيانو كهربائي', zones: [{ builtin: epBuf, root: 60, attack: 0.005, release: 0.70, cutoff: 6500 }] },
+      { bank: 0, preset: 2, name: 'SF2 Built-in: وتريات دافئة', zones: [{ builtin: strBuf, root: 60, attack: 0.120, release: 0.75, cutoff: 3400 }] },
+      { bank: 0, preset: 3, name: 'SF2 Built-in: ناي / فلوت', zones: [{ builtin: fluteBuf, root: 60, attack: 0.065, release: 0.45, cutoff: 4800 }] }
+    ];
+    this.currentPresetIdx = 0;
+  }
+
+  loadSF2Buffer(arrayBuffer, fileName = 'SoundFont.sf2') {
+    this._build();
+    const dv = new DataView(arrayBuffer);
+    const str = (off, len) => {
+      let s = '';
+      for (let i = 0; i < len; i++) {
+        const ch = dv.getUint8(off + i);
+        if (ch === 0) break;
+        s += String.fromCharCode(ch);
+      }
+      return s;
+    };
+    const fourcc = (off) => String.fromCharCode(
+      dv.getUint8(off), dv.getUint8(off + 1), dv.getUint8(off + 2), dv.getUint8(off + 3)
+    );
+
+    if (fourcc(0) !== 'RIFF' || fourcc(8) !== 'sfbk') {
+      throw new Error('الملف ليس بصيغة SoundFont 2 (.sf2) صالحة');
+    }
+
+    let smplChunk = null;
+    const pdta = {};
+    let infoName = fileName;
+
+    const parseChunks = (start, end, onChunk) => {
+      let p = start;
+      while (p + 8 <= end) {
+        const id = fourcc(p);
+        const sz = dv.getUint32(p + 4, true);
+        onChunk(id, p + 8, sz);
+        p += 8 + sz + (sz & 1);
+      }
+    };
+
+    parseChunks(12, arrayBuffer.byteLength, (id, dataOff, sz) => {
+      if (id !== 'LIST') return;
+      const listType = fourcc(dataOff);
+      parseChunks(dataOff + 4, dataOff + sz, (subId, subOff, subSz) => {
+        if (listType === 'INFO' && subId === 'INAM') infoName = str(subOff, subSz) || fileName;
+        else if (listType === 'sdta' && subId === 'smpl') smplChunk = { off: subOff, sz: subSz };
+        else if (listType === 'pdta') pdta[subId] = { off: subOff, sz: subSz };
+      });
+    });
+
+    if (!smplChunk || !pdta.phdr || !pdta.shdr || !pdta.inst) {
+      throw new Error('بنية SF2 ناقصة (smpl أو pdta غير مكتملة)');
+    }
+
+    const totalSamples = Math.floor(smplChunk.sz / 2);
+    const pcm = new Float32Array(totalSamples);
+    for (let i = 0; i < totalSamples; i++) {
+      pcm[i] = dv.getInt16(smplChunk.off + i * 2, true) / 32768;
+    }
+
+    const shdrCount = Math.floor(pdta.shdr.sz / 46) - 1;
+    const shdrs = [];
+    for (let i = 0; i < shdrCount; i++) {
+      const o = pdta.shdr.off + i * 46;
+      shdrs.push({
+        name: str(o, 20),
+        start: dv.getUint32(o + 20, true),
+        end: dv.getUint32(o + 24, true),
+        startLoop: dv.getUint32(o + 28, true),
+        endLoop: dv.getUint32(o + 32, true),
+        sampleRate: dv.getUint32(o + 36, true) || 44100,
+        originalPitch: dv.getUint8(o + 40),
+        correction: dv.getInt8(o + 41),
+        sampleLink: dv.getUint16(o + 42, true),
+        sampleType: dv.getUint16(o + 44, true)
+      });
+    }
+
+    const readBags = (bagChunk) => {
+      const n = Math.floor(bagChunk.sz / 4);
+      const arr = [];
+      for (let i = 0; i < n; i++) {
+        const o = bagChunk.off + i * 4;
+        arr.push({ genNdx: dv.getUint16(o, true), modNdx: dv.getUint16(o + 2, true) });
+      }
+      return arr;
+    };
+
+    const readGens = (genChunk, startIdx, endIdx) => {
+      const out = [];
+      for (let i = startIdx; i < endIdx; i++) {
+        const o = genChunk.off + i * 4;
+        out.push({
+          oper: dv.getUint16(o, true),
+          u16: dv.getUint16(o + 2, true),
+          i16: dv.getInt16(o + 2, true),
+          lo: dv.getUint8(o + 2),
+          hi: dv.getUint8(o + 3)
+        });
+      }
+      return out;
+    };
+
+    const ibags = readBags(pdta.ibag);
+    const pbags = readBags(pdta.pbag);
+
+    const instCount = Math.floor(pdta.inst.sz / 22) - 1;
+    const insts = [];
+    for (let i = 0; i < instCount; i++) {
+      const o = pdta.inst.off + i * 22;
+      const oNext = pdta.inst.off + (i + 1) * 22;
+      const bagStart = dv.getUint16(o + 20, true);
+      const bagEnd = dv.getUint16(oNext + 20, true);
+      const zones = [];
+      let globalGens = {};
+
+      for (let b = bagStart; b < bagEnd; b++) {
+        const gens = readGens(pdta.igen, ibags[b].genNdx, ibags[b + 1].genNdx);
+        const map = { ...globalGens };
+        let sampleID = null;
+        for (const g of gens) {
+          if (g.oper === 53) sampleID = g.u16;
+          else if (g.oper === 43) map.keyRange = [g.lo, g.hi];
+          else if (g.oper === 44) map.velRange = [g.lo, g.hi];
+          else map[g.oper] = g.i16;
+        }
+        if (b === bagStart && sampleID === null) {
+          globalGens = map;
+        } else if (sampleID !== null && shdrs[sampleID]) {
+          zones.push({ sampleID, gens: map });
+        }
+      }
+      insts.push({ name: str(o, 20), zones });
+    }
+
+    const phdrCount = Math.floor(pdta.phdr.sz / 38) - 1;
+    const presets = [];
+    const tcToSec = (tc, defSec) => tc === undefined ? defSec : Math.max(0.002, Math.min(12, Math.pow(2, tc / 1200)));
+
+    for (let p = 0; p < phdrCount; p++) {
+      const o = pdta.phdr.off + p * 38;
+      const oNext = pdta.phdr.off + (p + 1) * 38;
+      const name = str(o, 20);
+      const preset = dv.getUint16(o + 20, true);
+      const bank = dv.getUint16(o + 22, true);
+      const bagStart = dv.getUint16(o + 24, true);
+      const bagEnd = dv.getUint16(oNext + 24, true);
+
+      const finalZones = [];
+      let pGlobal = {};
+
+      for (let b = bagStart; b < bagEnd; b++) {
+        const gens = readGens(pdta.pgen, pbags[b].genNdx, pbags[b + 1].genNdx);
+        const pMap = { ...pGlobal };
+        let instID = null;
+        for (const g of gens) {
+          if (g.oper === 41) instID = g.u16;
+          else if (g.oper === 43) pMap.keyRange = [g.lo, g.hi];
+          else if (g.oper === 44) pMap.velRange = [g.lo, g.hi];
+          else pMap[g.oper] = g.i16;
+        }
+        if (b === bagStart && instID === null) {
+          pGlobal = pMap;
+        } else if (instID !== null && insts[instID]) {
+          const pKey = pMap.keyRange || [0, 127];
+          for (const iz of insts[instID].zones) {
+            const ig = iz.gens;
+            const iKey = ig.keyRange || [0, 127];
+            const keyLo = Math.max(pKey[0], iKey[0]);
+            const keyHi = Math.min(pKey[1], iKey[1]);
+            if (keyLo > keyHi) continue;
+
+            const sh = shdrs[iz.sampleID];
+            if (sh.sampleType & 0x8000) continue;
+
+            const add = (op, def = 0) => (ig[op] ?? def) + (pMap[op] ?? 0);
+            const startOff = (ig[0] ?? 0) + (ig[4] ?? 0) * 32768;
+            const endOff = (ig[1] ?? 0) + (ig[12] ?? 0) * 32768;
+            const loopStartOff = (ig[2] ?? 0) + (ig[45] ?? 0) * 32768;
+            const loopEndOff = (ig[3] ?? 0) + (ig[50] ?? 0) * 32768;
+
+            finalZones.push({
+              sampleID: iz.sampleID,
+              keyLo, keyHi,
+              start: Math.max(0, sh.start + startOff),
+              end: Math.min(totalSamples, sh.end + endOff),
+              loopStart: Math.max(0, sh.startLoop + loopStartOff),
+              loopEnd: Math.min(totalSamples, sh.endLoop + loopEndOff),
+              sampleMode: ig[54] ?? 0,
+              rootKey: (ig[58] >= 0 && ig[58] <= 127) ? ig[58] : (sh.originalPitch === 255 ? 60 : sh.originalPitch),
+              coarseTune: add(51, 0),
+              fineTune: add(52, 0) + sh.correction,
+              scaleTuning: ig[56] ?? 100,
+              attack: tcToSec((ig[34] ?? -12000) + (pMap[34] ?? 0), 0.008),
+              release: tcToSec((ig[38] ?? -2400) + (pMap[38] ?? 0), 0.35),
+              filterFc: Math.min(20000, Math.max(100, 8.176 * Math.pow(2, add(8, 13500) / 1200)))
+            });
+          }
+        }
+      }
+
+      if (finalZones.length > 0) {
+        presets.push({ bank, preset, name, zones: finalZones });
+      }
+    }
+
+    if (presets.length === 0) throw new Error('لم يتم العثور على برامج قابلة للتشغيل في ملف SF2');
+
+    presets.sort((a, b) => (a.bank - b.bank) || (a.preset - b.preset));
+    this.bankName = infoName;
+    this._samplesPCM = pcm;
+    this._sampleHeaders = shdrs;
+    this._bufferCache.clear();
+    this.presets = presets;
+    this.currentPresetIdx = 0;
+
+    return { bankName: infoName, presets };
+  }
+
+  _getSampleBuffer(zone) {
+    if (zone.builtin) return zone.builtin;
+    const key = `${zone.sampleID}_${zone.start}_${zone.end}`;
+    if (this._bufferCache.has(key)) return this._bufferCache.get(key);
+
+    const sh = this._sampleHeaders[zone.sampleID];
+    const len = Math.max(64, zone.end - zone.start);
+    let sr = sh.sampleRate || 44100;
+    if (sr < 3000 || sr > 192000) sr = 44100;
+
+    const buf = this.ctx.createBuffer(1, len, sr);
+    buf.getChannelData(0).set(this._samplesPCM.subarray(zone.start, zone.start + len));
+    const entry = {
+      buf, sr,
+      loop: (zone.sampleMode === 1 || zone.sampleMode === 3) && zone.loopEnd > zone.loopStart + 8,
+      loopStart: Math.max(0, (zone.loopStart - zone.start) / sr),
+      loopEnd: Math.min(len / sr, (zone.loopEnd - zone.start) / sr)
+    };
+    this._bufferCache.set(key, entry);
+    return entry;
+  }
+
+  setPresetIndex(idx) {
+    if (idx >= 0 && idx < this.presets.length) {
+      this.currentPresetIdx = idx;
+    }
+  }
+
+  noteOn(midi, vel = 0.85, ch = 2) {
+    if (!this._started) this.start();
+    const preset = this.presets[this.currentPresetIdx];
+    if (!preset) return;
+
+    const mKey = Math.max(0, Math.min(127, Math.round(midi)));
+    const matching = preset.zones.filter(z => z.builtin || (mKey >= z.keyLo && mKey <= z.keyHi));
+    const zonesToPlay = matching.length ? matching.slice(0, 2) : [preset.zones[0]];
+
+    if (!this._activeVoices.has(ch)) this._activeVoices.set(ch, []);
+    const chList = this._activeVoices.get(ch);
+
+    const t = this.ctx.currentTime;
+    for (const zone of zonesToPlay) {
+      const sb = this._getSampleBuffer(zone);
+      const src = this.ctx.createBufferSource();
+      src.buffer = sb.buf;
+      if (sb.loop) {
+        src.loop = true;
+        src.loopStart = sb.loopStart;
+        src.loopEnd = sb.loopEnd;
+      }
+
+      const root = zone.builtin ? zone.root : zone.rootKey;
+      const scaleTuning = zone.scaleTuning ?? 100;
+      const coarse = zone.coarseTune ?? 0;
+      const fine = zone.fineTune ?? 0;
+      const calcRate = (bend) => {
+        const cents = ((midi + bend) - root) * scaleTuning + coarse * 100 + fine;
+        return Math.max(0.05, Math.min(16, Math.pow(2, cents / 1200)));
+      };
+      src.playbackRate.setValueAtTime(calcRate(0), t);
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      const baseCut = Math.min(this.params.cutoff, zone.filterFc || 18000);
+      filter.frequency.setValueAtTime(baseCut, t);
+      filter.Q.setValueAtTime(this.params.resonance, t);
+
+      const env = this.ctx.createGain();
+      env.gain.setValueAtTime(0, t);
+      const atk = Math.max(0.004, (zone.attack || 0.008) * this.params.attackScale);
+      const amp = Math.max(0.08, vel) * 0.55;
+      env.gain.linearRampToValueAtTime(amp, t + atk);
+
+      src.connect(filter);
+      filter.connect(env);
+      env.connect(this._preMix);
+      src.start(t);
+
+      chList.push({
+        src, filter, env, baseCut, calcRate,
+        releaseSec: Math.max(0.05, (zone.release || 0.4) * this.params.releaseScale)
+      });
+    }
+  }
+
+  setMPE(ch, { bendSemitones = 0, timbre = 0.5, pressure = 0.8 } = {}) {
+    const chList = this._activeVoices.get(ch);
+    if (!chList || chList.length === 0) return;
+    const t = this.ctx.currentTime;
+    for (const v of chList) {
+      v.src.playbackRate.setTargetAtTime(v.calcRate(bendSemitones), t, 0.012);
+      const cut = Math.max(120, Math.min(18000, v.baseCut * (0.25 + timbre * 1.8)));
+      v.filter.frequency.setTargetAtTime(cut, t, 0.015);
+      v.env.gain.setTargetAtTime((0.15 + pressure * 0.85) * 0.55, t, 0.02);
+    }
+  }
+
+  noteOff(midi, ch = 2) {
+    const chList = this._activeVoices.get(ch);
+    if (!chList || chList.length === 0) return;
+    this._activeVoices.delete(ch);
+
+    const t = this.ctx.currentTime;
+    for (const v of chList) {
+      const rel = v.releaseSec;
+      const g = v.env.gain;
+      g.cancelScheduledValues(t);
+      g.setValueAtTime(g.value, t);
+      g.setTargetAtTime(0, t, rel / 3);
+      try { v.src.stop(t + rel * 2.5); } catch(_) {}
+    }
+  }
+
+  _applyParam(id, v) {
+    if (!this._built) return;
+    const t = this.ctx.currentTime;
+    if (id === 'masterLevel') this._masterOut.gain.setTargetAtTime(v, t, 0.03);
+  }
+}
+
+// =====================================================================
+// 5. المحركات الأصلية (AURA-FM, FM6, DRONE, AMBIENT)
+// =====================================================================
+class AuraFMEngine extends BaseEngine {
+  constructor(ctx, opts = {}) {
+    super(ctx, { ...opts, id: 'aurafm', name: 'AURA-FM' });
+    this.params = {
+      fmPitch: 220, fmRatio: 2, fmIndex: 50, fmLevel: 0.35,
+      dronePitch: 55, droneCutoff: 400, droneLevel: 0.25, masterLevel: 0.75
+    };
+    this._activeNotes = new Map();
+  }
+  _build() {
+    if (this._built) return; this._built = true;
+    const c = this.ctx, preMix = c.createGain(), gate = c.createGain(), masterOut = c.createGain();
+    gate.gain.value = 0; masterOut.gain.value = this.params.masterLevel;
+
+    const carrier = c.createOscillator(); carrier.type = 'sine'; carrier.frequency.value = this.params.fmPitch;
+    const mod = c.createOscillator(); mod.type = 'sine'; mod.frequency.value = this.params.fmPitch * this.params.fmRatio;
+    const modGain = c.createGain(); modGain.gain.value = this.params.fmIndex;
+    const fmOut = c.createGain(); fmOut.gain.value = this.params.fmLevel;
+    mod.connect(modGain); modGain.connect(carrier.frequency); carrier.connect(fmOut); fmOut.connect(preMix);
+
+    const drone = c.createOscillator(); drone.type = 'sawtooth'; drone.frequency.value = this.params.dronePitch;
+    const droneFilter = c.createBiquadFilter(); droneFilter.type = 'lowpass';
+    droneFilter.frequency.value = this.params.droneCutoff; droneFilter.Q.value = 2;
+    const droneOut = c.createGain(); droneOut.gain.value = this.params.droneLevel;
+    drone.connect(droneFilter); droneFilter.connect(droneOut); droneOut.connect(preMix);
+
+    preMix.connect(gate); gate.connect(masterOut); masterOut.connect(c.destination);
+    carrier.start(); mod.start(); drone.start();
+
+    this._gate = gate; this._masterOut = masterOut;
+    this._nodes = { preMix, gate, masterOut, carrier, mod, modGain, fmOut, drone, droneFilter, droneOut };
+  }
+  _applyParam(id, v) {
+    if (!this._nodes) return;
+    const t = this.ctx.currentTime, S = 0.03, n = this._nodes;
+    switch (id) {
+      case 'fmPitch': n.carrier.frequency.setTargetAtTime(v, t, S); n.mod.frequency.setTargetAtTime(v * this.params.fmRatio, t, S); break;
+      case 'fmRatio': n.mod.frequency.setTargetAtTime(this.params.fmPitch * v, t, S); break;
+      case 'fmIndex': n.modGain.gain.setTargetAtTime(v, t, S); break;
+      case 'fmLevel': n.fmOut.gain.setTargetAtTime(v, t, S); break;
+      case 'dronePitch': n.drone.frequency.setTargetAtTime(v, t, S); break;
+      case 'droneCutoff': n.droneFilter.frequency.setTargetAtTime(v, t, 0.05); break;
+      case 'droneLevel': n.droneOut.gain.setTargetAtTime(v, t, S); break;
+      case 'masterLevel': n.masterOut.gain.setTargetAtTime(v, t, S); break;
+    }
+  }
+  noteOn(midi, vel = 1, ch = 2) {
+    if (!this._started) this.start();
+    this._activeNotes.set(ch, midi);
+    this.setParam('fmPitch', midiToFreq(midi));
+    this.setParam('fmLevel', Math.max(0.15, vel * 0.55));
+  }
+  setMPE(ch, { bendSemitones = 0, timbre = 0.5, pressure = 0.8 } = {}) {
+    const base = this._activeNotes.get(ch); if (base == null) return;
+    this.setParam('fmPitch', midiToFreq(base + bendSemitones));
+    this.setParam('fmIndex', 10 + timbre * 160);
+    this.setParam('fmLevel', 0.1 + pressure * 0.55);
+  }
+  noteOff(midi, ch = 2) { this._activeNotes.delete(ch); }
+}
+
+class FM6Engine extends BaseEngine {
+  constructor(ctx, opts = {}) {
+    super(ctx, { ...opts, id: 'fm6', name: 'FM6 (DX7-style)' });
+    this.params = {
+      pitch: 220, modIndex: 3,
+      op1Level: 1.0, op1Ratio: 1.0, op2Level: 0.8, op2Ratio: 2.0,
+      op3Level: 0.6, op3Ratio: 3.0, op4Level: 0.4, op4Ratio: 4.0,
+      op5Level: 0.3, op5Ratio: 0.5, op6Level: 0.5, op6Ratio: 1.5,
+      masterLevel: 0.5
+    };
+    this._activeNotes = new Map();
+  }
+  _build() {
+    if (this._built) return; this._built = true;
+    const c = this.ctx, preMix = c.createGain(), gate = c.createGain(), masterOut = c.createGain();
+    gate.gain.value = 0; masterOut.gain.value = this.params.masterLevel;
+
+    const ops = [];
+    for (let i = 0; i < 6; i++) {
+      const osc = c.createOscillator(); osc.type = 'sine';
+      osc.frequency.value = this.params.pitch * this.params[`op${i+1}Ratio`];
+      const gain = c.createGain();
+      gain.gain.value = i < 3 ? this.params[`op${i+1}Level`] : this.params[`op${i+1}Level`] * this.params.modIndex * 100;
+      osc.connect(gain);
+      ops.push({ osc, gain });
+    }
+    ops[5].gain.connect(ops[0].osc.frequency);
+    ops[4].gain.connect(ops[1].osc.frequency);
+    ops[3].gain.connect(ops[2].osc.frequency);
+    ops[0].gain.connect(preMix); ops[1].gain.connect(preMix); ops[2].gain.connect(preMix);
+    ops.forEach(o => o.osc.start());
+
+    preMix.connect(gate); gate.connect(masterOut); masterOut.connect(c.destination);
+    this._gate = gate; this._masterOut = masterOut;
+    this._nodes = { preMix, gate, masterOut, ops };
+  }
+  _applyParam(id, v) {
+    if (!this._nodes) return;
+    const t = this.ctx.currentTime, S = 0.03, n = this._nodes;
+    if (id === 'pitch') {
+      for (let i = 0; i < 6; i++) n.ops[i].osc.frequency.setTargetAtTime(v * this.params[`op${i+1}Ratio`], t, S);
+    } else if (/^op\dRatio$/.test(id)) {
+      const i = +id[2] - 1;
+      n.ops[i].osc.frequency.setTargetAtTime(this.params.pitch * v, t, S);
+    } else if (/^op\dLevel$/.test(id)) {
+      const i = +id[2] - 1;
+      n.ops[i].gain.gain.setTargetAtTime(i < 3 ? v : v * this.params.modIndex * 100, t, S);
+    } else if (id === 'modIndex') {
+      for (let i = 3; i < 6; i++) n.ops[i].gain.gain.setTargetAtTime(this.params[`op${i+1}Level`] * v * 100, t, S);
+    } else if (id === 'masterLevel') n.masterOut.gain.setTargetAtTime(v, t, S);
+  }
+  noteOn(midi, vel = 1, ch = 2) {
+    if (!this._started) this.start();
+    this._activeNotes.set(ch, midi);
+    this.setParam('pitch', midiToFreq(midi));
+  }
+  setMPE(ch, { bendSemitones = 0, timbre = 0.5, pressure = 0.8 } = {}) {
+    const base = this._activeNotes.get(ch); if (base == null) return;
+    this.setParam('pitch', midiToFreq(base + bendSemitones));
+    this.setParam('modIndex', 0.5 + timbre * 8);
+    this.setParam('masterLevel', 0.15 + pressure * 0.65);
+  }
+  noteOff(midi, ch = 2) { this._activeNotes.delete(ch); }
+}
+
+class DroneEngine extends BaseEngine {
+  constructor(ctx, opts = {}) {
+    super(ctx, { ...opts, id: 'drone', name: 'Drone' });
+    this.params = { basePitch: 55, cutoff: 400, resonance: 2, detune: 0.5, level: 0.4, masterLevel: 0.5 };
+    this._activeNotes = new Map();
+  }
+  _build() {
+    if (this._built) return; this._built = true;
+    const c = this.ctx, preMix = c.createGain(), gate = c.createGain(), masterOut = c.createGain();
+    gate.gain.value = 0; masterOut.gain.value = this.params.masterLevel;
+
+    const filter = c.createBiquadFilter(); filter.type = 'lowpass';
+    filter.frequency.value = this.params.cutoff; filter.Q.value = this.params.resonance;
+
+    const ratios = [1, 2, 3, 4, 5];
+    const oscs = ratios.map((r, i) => {
+      const osc = c.createOscillator(); osc.type = 'sawtooth';
+      osc.frequency.value = this.params.basePitch * r;
+      osc.detune.value = (i % 2 === 0 ? 1 : -1) * this.params.detune * 100;
+      const gain = c.createGain(); gain.gain.value = (this.params.level / 5) * (1 / (i + 1)) * 2;
+      osc.connect(gain); gain.connect(filter); osc.start();
+      return { osc, gain };
+    });
+
+    filter.connect(preMix); preMix.connect(gate); gate.connect(masterOut); masterOut.connect(c.destination);
+    this._gate = gate; this._masterOut = masterOut;
+    this._nodes = { preMix, gate, masterOut, filter, oscs, ratios };
+  }
+  _applyParam(id, v) {
+    if (!this._nodes) return;
+    const t = this.ctx.currentTime, S = 0.05, n = this._nodes;
+    switch (id) {
+      case 'basePitch': n.oscs.forEach((o, i) => o.osc.frequency.setTargetAtTime(v * n.ratios[i], t, S)); break;
+      case 'cutoff': n.filter.frequency.setTargetAtTime(v, t, S); break;
+      case 'resonance': n.filter.Q.setTargetAtTime(v, t, S); break;
+      case 'detune': n.oscs.forEach((o, i) => o.osc.detune.setTargetAtTime((i % 2 === 0 ? 1 : -1) * v * 100, t, S)); break;
+      case 'level': n.oscs.forEach((o, i) => o.gain.gain.setTargetAtTime((v / 5) * (1 / (i + 1)) * 2, t, S)); break;
+      case 'masterLevel': n.masterOut.gain.setTargetAtTime(v, t, S); break;
+    }
+  }
+  noteOn(midi, vel = 1, ch = 2) {
+    if (!this._started) this.start();
+    this._activeNotes.set(ch, midi);
+    this.setParam('basePitch', midiToFreq(midi) * 0.5);
+  }
+  setMPE(ch, { bendSemitones = 0, timbre = 0.5, pressure = 0.8 } = {}) {
+    const base = this._activeNotes.get(ch); if (base == null) return;
+    this.setParam('basePitch', midiToFreq(base + bendSemitones) * 0.5);
+    this.setParam('cutoff', 150 + timbre * 2400);
+    this.setParam('level', 0.15 + pressure * 0.7);
+  }
+  noteOff(midi, ch = 2) { this._activeNotes.delete(ch); }
+}
+
+class AmbientEngine extends BaseEngine {
+  constructor(ctx, opts = {}) {
+    super(ctx, { ...opts, id: 'ambient', name: 'Ambient (Gen)' });
+    this.params = { density: 0.5, brightness: 0.6, space: 0.7, level: 0.3, masterLevel: 0.4 };
+    this._rng = mulberry32(opts.seed ?? 12345);
+    this._timer = null;
+    this._activeNotes = new Map();
+  }
+  _build() {
+    if (this._built) return; this._built = true;
+    const c = this.ctx, preMix = c.createGain(), gate = c.createGain(), masterOut = c.createGain();
+    gate.gain.value = 0; masterOut.gain.value = this.params.masterLevel;
+
+    const convolver = c.createConvolver(); convolver.buffer = this._makeImpulse(3.0);
+    const wetGain = c.createGain(); wetGain.gain.value = this.params.space;
+
+    const padOsc = c.createOscillator(); padOsc.type = 'sine'; padOsc.frequency.value = 220;
+    const padGain = c.createGain(); padGain.gain.value = this.params.level;
+    const padLfo = c.createOscillator(); padLfo.type = 'sine'; padLfo.frequency.value = 0.1;
+    const padLfoGain = c.createGain(); padLfoGain.gain.value = 3;
+    padLfo.connect(padLfoGain); padLfoGain.connect(padOsc.detune);
+
+    padOsc.connect(padGain); padGain.connect(preMix);
+    padGain.connect(convolver); convolver.connect(wetGain); wetGain.connect(preMix);
+    padOsc.start(); padLfo.start();
+
+    preMix.connect(gate); gate.connect(masterOut); masterOut.connect(c.destination);
+    this._gate = gate; this._masterOut = masterOut;
+    this._nodes = { preMix, gate, masterOut, padOsc, padGain, padLfo, convolver, wetGain };
+  }
+  _makeImpulse(seconds) {
+    const rate = this.ctx.sampleRate, len = rate * seconds;
+    const buf = this.ctx.createBuffer(2, len, rate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = buf.getChannelData(ch);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+    }
+    return buf;
+  }
+  _applyParam(id, v) {
+    if (!this._nodes) return;
+    const t = this.ctx.currentTime, n = this._nodes;
+    switch (id) {
+      case 'space': n.wetGain.gain.setTargetAtTime(v, t, 0.1); break;
+      case 'level': n.padGain.gain.setTargetAtTime(v, t, 0.1); break;
+      case 'masterLevel': n.masterOut.gain.setTargetAtTime(v, t, 0.05); break;
+    }
+  }
+  _onStart() {
+    this._timer = setInterval(() => {
+      if (this._activeNotes.size > 0) return;
+      if (this._rng() < this.params.density * 0.5) {
+        const scale = [0, 2, 3, 5, 7, 10, 12];
+        const midi = 45 + scale[Math.floor(this._rng() * scale.length)];
+        this._nodes.padOsc.frequency.setTargetAtTime(midiToFreq(midi), this.ctx.currentTime, 0.5);
+      }
+    }, 2000);
+  }
+  _onStop() { if (this._timer) { clearInterval(this._timer); this._timer = null; } }
+  noteOn(midi, vel = 1, ch = 2) {
+    if (!this._started) this.start();
+    this._activeNotes.set(ch, midi);
+    this._nodes.padOsc.frequency.setTargetAtTime(midiToFreq(midi), this.ctx.currentTime, 0.04);
+  }
+  setMPE(ch, { bendSemitones = 0, timbre = 0.5, pressure = 0.8 } = {}) {
+    const base = this._activeNotes.get(ch); if (base == null) return;
+    this._nodes.padOsc.frequency.setTargetAtTime(midiToFreq(base + bendSemitones), this.ctx.currentTime, 0.02);
+    this.setParam('space', 0.1 + timbre * 0.9);
+    this.setParam('level', 0.1 + pressure * 0.6);
+  }
+  noteOff(midi, ch = 2) { this._activeNotes.delete(ch); }
+}
+
+// =====================================================================
+// 6. MIXER
+// =====================================================================
+class AudioMixer {
+  constructor(ctx) {
+    this.ctx = ctx;
+    this.input = ctx.createGain(); this.input.gain.value = 1;
+    this.comp = ctx.createDynamicsCompressor();
+    this.comp.threshold.value = -12; this.comp.knee.value = 12;
+    this.comp.ratio.value = 6; this.comp.attack.value = 0.01; this.comp.release.value = 0.2;
+    this.master = ctx.createGain(); this.master.gain.value = 0.8;
+    this.input.connect(this.comp); this.comp.connect(this.master); this.master.connect(ctx.destination);
+  }
+  connectEngine(e) { e.connectTo(this.input); }
+  setMaster(v) { this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.03); }
+}
+
+// =====================================================================
+// 6B. SENSOR BUS — ميكروفون · إمالة · كاميرا · طقس (مع One-Euro Filter)
+// =====================================================================
+class SensorBus {
+  constructor(ctx) {
+    this.ctx = ctx;
+    this.values = { mic: 0, micEnv: 0, tiltX: 0.5, tiltY: 0.5, cam: 0, weather: 0.5 };
+    this.micOn = false; this.tiltOn = false; this.camOn = false; this.weatherOn = false;
+    this._filters = {};
+    for (const k of Object.keys(this.values)) this._filters[k] = new OneEuroFilter(1.2, 0.8);
+    this._micRaw = 0; this._micEnvRaw = 0; this._camRaw = 0;
+    this._weatherRaw = null;
+    this._streams = [];
+    this._onTilt = (e) => {
+      if (e.gamma == null || e.beta == null) return;
+      this._tiltRawX = Math.min(1, Math.max(0, (e.gamma + 45) / 90));
+      this._tiltRawY = Math.min(1, Math.max(0, (e.beta + 45) / 90));
+    };
+  }
+
+  async enableMic() {
+    if (this.micOn) return;
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    this._streams.push(stream);
+    const src = this.ctx.createMediaStreamSource(stream);
+    const an = this.ctx.createAnalyser(); an.fftSize = 512;
+    src.connect(an);
+    const buf = new Float32Array(an.fftSize);
+    this.micOn = true;
+    const loop = () => {
+      if (!this.micOn) return;
+      an.getFloatTimeDomainData(buf);
+      let sum = 0;
+      for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+      const rms = Math.sqrt(sum / buf.length) * 4;
+      this._micRaw = Math.min(1, rms);
+      this._micEnvRaw = this._micRaw > this._micEnvRaw
+        ? this._micEnvRaw + (this._micRaw - this._micEnvRaw) * 0.5
+        : this._micEnvRaw * 0.95;
+      setTimeout(loop, 40);
+    };
+    loop();
+  }
+
+  enableTilt() {
+    if (this.tiltOn) return;
+    this._tiltRawX = 0.5; this._tiltRawY = 0.5;
+    window.addEventListener('deviceorientation', this._onTilt);
+    this.tiltOn = true;
+  }
+
+  async enableCam() {
+    if (this.camOn) return;
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 64, height: 64 } });
+    this._streams.push(stream);
+    const video = document.createElement('video');
+    video.muted = true; video.playsInline = true; video.srcObject = stream;
+    await video.play();
+    const cv = document.createElement('canvas'); cv.width = 32; cv.height = 32;
+    const cx = cv.getContext('2d', { willReadFrequently: true });
+    let prev = null;
+    this.camOn = true;
+    this._camTimer = setInterval(() => {
+      if (!this.camOn) return;
+      cx.drawImage(video, 0, 0, 32, 32);
+      const d = cx.getImageData(0, 0, 32, 32).data;
+      let diff = 0;
+      if (prev) {
+        for (let i = 0; i < d.length; i += 4) {
+          diff += Math.abs(d[i] - prev[i]) + Math.abs(d[i+1] - prev[i+1]) + Math.abs(d[i+2] - prev[i+2]);
+        }
+        diff /= (d.length / 4) * 3 * 255;
+      }
+      prev = new Uint8ClampedArray(d);
+      this._camRaw = Math.min(1, diff * 6);
+    }, 100);
+  }
+
+  async enableWeather() {
+    if (this.weatherOn) return;
+    const pos = await new Promise((res, rej) =>
+      navigator.geolocation.getCurrentPosition(res, rej, { timeout: 8000 }));
+    const u = `https://api.open-meteo.com/v1/forecast?latitude=${pos.coords.latitude.toFixed(2)}&longitude=${pos.coords.longitude.toFixed(2)}&current=temperature_2m,cloud_cover`;
+    const j = await (await fetch(u)).json();
+    const temp = j.current.temperature_2m, cloud = j.current.cloud_cover ?? 0;
+    this._weatherRaw = Math.min(1, Math.max(0, ((temp + 5) / 40) * 0.6 + (cloud / 100) * 0.4));
+    this.values.weather = this._weatherRaw;
+    this.weatherOn = true;
+    return { temp, cloud };
+  }
+
+  tick() {
+    const t = performance.now() / 1000;
+    if (this.micOn) {
+      this.values.mic = this._filters.mic.filter(this._micRaw, t);
+      this.values.micEnv = this._filters.micEnv.filter(this._micEnvRaw, t);
+    }
+    if (this.tiltOn) {
+      this.values.tiltX = this._filters.tiltX.filter(this._tiltRawX, t);
+      this.values.tiltY = this._filters.tiltY.filter(this._tiltRawY, t);
+    }
+    if (this.camOn) {
+      this.values.cam = this._filters.cam.filter(this._camRaw, t);
+    }
+  }
+}
+
+// =====================================================================
+// 6C. MODULATION MATRIX — 8 خانات حيّة: مصادر × معاملات أي محرك
+// =====================================================================
+const MATRIX_SOURCES = ['off','lfo1','lfo2','step','gate','macro1','macro2','macro3','macro4',
+  'macro5','macro6','macro7','macro8','mic','micEnv','tiltX','tiltY','cam','weather','brain'];
+
+class ModulationMatrix {
+  constructor(app, sensors) {
+    this.app = app;
+    this.sensors = sensors;
+    this.slots = Array.from({ length: 8 }, () => ({
+      src: 'off', engine: 'off', param: 'off',
+      amount: 0, beta: 0.5, _f: null, _base: null
+    }));
+    this.macros = new Array(8).fill(0.5);
+    this.stepVals = new Array(16).fill(0.5);
+    this.gateVals = Array.from({ length: 16 }, (_, i) => (i % 4 === 0 ? 1 : 0));
+    this.gateSmooth = new OneEuroFilter(2.5, 2.0);
+    this.bpm = 96;
+    this.brainVal = 0.3;
+    this.activeCount = 0;
+
+    app.bus.on('*', ({ e }) => {
+      if (e.startsWith('brain:')) this.brainVal = 0.35 + Math.random() * 0.6;
+    });
+
+    this._lastT = null;
+    this._lfoRate1 = 0.3; this._lfoRate2 = 0.13;
+    const loop = () => {
+      this.tick();
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  }
+
+  _srcValue(id, t, dt) {
+    switch (id) {
+      case 'lfo1': return 0.5 + 0.5 * Math.sin(2 * Math.PI * this._lfoRate1 * t);
+      case 'lfo2': return 0.5 + 0.5 * Math.sin(2 * Math.PI * this._lfoRate2 * t + 1.3);
+      case 'step': {
+        const stepDur = 60 / this.bpm / 4;
+        const idx = Math.floor(t / stepDur) % 16;
+        return this.stepVals[idx];
+      }
+      case 'gate': {
+        const stepDur = 60 / this.bpm / 4;
+        const idx = Math.floor(t / stepDur) % 16;
+        return this.gateSmooth.filter(this.gateVals[idx], t);
+      }
+      case 'mic': return this.sensors.values.mic;
+      case 'micEnv': return this.sensors.values.micEnv;
+      case 'tiltX': return this.sensors.values.tiltX;
+      case 'tiltY': return this.sensors.values.tiltY;
+      case 'cam': return this.sensors.values.cam;
+      case 'weather': return this.sensors.values.weather;
+      case 'brain': return this.brainVal;
+      default: {
+        const m = /^macro(\d)$/.exec(id);
+        if (m) return this.macros[+m[1] - 1];
+        return null;
+      }
+    }
+  }
+
+  tick() {
+    const t = performance.now() / 1000;
+    const dt = this._lastT == null ? 0.016 : t - this._lastT;
+    this._lastT = t;
+    this.sensors.tick();
+
+    let active = 0;
+    for (const s of this.slots) {
+      if (s.engine === 'off' || s.param === 'off' || s.src === 'off' || s.amount === 0) continue;
+      const eng = this.app.engines[s.engine];
+      if (!eng) continue;
+      const raw = this._srcValue(s.src, t, dt);
+      if (raw == null) continue;
+      if (!s._f) s._f = new OneEuroFilter(s.beta, 0.8);
+      const v = s._f.filter(raw, t);
+      if (s._base == null) s._base = eng.getParam(s.param) ?? 0;
+      const val = s._base * (1 + s.amount * (v * 2 - 1));
+      eng.setParam(s.param, val);
+      active++;
+    }
+    this.activeCount = active;
+  }
+}
+
+// =====================================================================
+// 6D. بصمة المقام — تحليل رياضي: histogram رباعي الأنصاف (24 خانة)
+// =====================================================================
+class MaqamFingerprint {
+  constructor() {
+    this.hist = new Float32Array(24);
+    this.total = 0;
+  }
+  noteOn(midiFloat) {
+    const q = Math.round(midiFloat * 2) / 2;
+    const bin = ((Math.round(q * 2) % 24) + 24) % 24;
+    this.hist[bin] += 1;
+    this.total++;
+  }
+  analyze() {
+    if (this.total < 4) return null;
+    let best = null;
+    for (const [key, sc] of Object.entries(SCALES)) {
+      const ivQ = sc.intervals.map(i => Math.round(i * 2));
+      for (let root = 0; root < 12; root++) {
+        const bins = new Set(ivQ.map(iq => (root * 2 + iq) % 24));
+        let hit = 0;
+        for (const b of bins) hit += this.hist[b];
+        const rootBonus = this.hist[(root * 2) % 24] * 0.15;
+        const score = (hit + rootBonus) / this.total;
+        if (!best || score > best.score) best = { score, scale: key, root, name: sc.name };
+      }
+    }
+    return best;
+  }
+  reset() {
+    this.hist.fill(0);
+    this.total = 0;
+  }
+}
+
+// =====================================================================
+// 6E. GENERATIVE BRAIN
+// =====================================================================
+class GenerativeBrain {
+  constructor(bus, opts = {}) {
+    this.bus = bus; this.rng = mulberry32(opts.seed ?? 42);
+    this.state = { mood: 'calm' }; this._timer = null; this._active = false;
+    this._interval = opts.interval ?? 3500;
+    this.activity = 0.3;
+  }
+  start() { if (this._active) return; this._active = true; this._loop(); }
+  stop() { this._active = false; if (this._timer) { clearTimeout(this._timer); this._timer = null; } }
+  _loop() {
+    if (!this._active) return;
+    this._timer = setTimeout(() => { this._emit(); this._loop(); }, this._interval * (0.5 + this.rng() * 0.8));
+  }
+  _emit() {
+    const r = this.rng();
+    this.activity = 0.35 + r * 0.6;
+    if (r < 0.4) {
+      const scale = this.state.mood === 'bright' ? [0,2,4,7,9] : [0,2,3,5,7,10];
+      const midi = 45 + scale[Math.floor(this.rng() * scale.length)];
+      this.bus.emit('brain:tune', { freq: midiToFreq(midi), midi });
+    } else if (r < 0.75) {
+      const ratios = [0.5, 1, 1.5, 2, 2.5, 3, 4];
+      this.bus.emit('brain:timbre', { ratio: ratios[Math.floor(this.rng() * ratios.length)], index: 10 + this.rng() * 80 });
+    } else {
+      this.bus.emit('brain:atmosphere', { cutoff: 200 + this.rng() * 1500 });
+    }
+  }
+}
+
+// =====================================================================
+// 7. AURA-MULTI APP
+// =====================================================================
+class AuraMulti {
+  constructor() {
+    this.ctx = null;
+    this.bus = new EventBus();
+    this.mixer = null;
+    this.engines = {};
+    this.brain = null;
+    this.matrix = null;
+    this.sensors = null;
+    this.fingerprint = null;
+    this._ready = false;
+
+    const unlock = () => this.ensureReady();
+    window.addEventListener('pointerdown', unlock, { once: true });
+  }
+
+  ensureReady() {
+    if (!this._ready) this._init();
+    if (this.ctx.state === 'suspended') this.ctx.resume();
+  }
+
+  _init() {
+    if (this._ready) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    this.ctx = new AC();
+    this.mixer = new AudioMixer(this.ctx);
+
+    this.engines = {
+      mpepoly: new MPEPolyEngine(this.ctx),
+      fm1:     new FM1Engine(this.ctx),
+      sf2:     new SF2Engine(this.ctx),
+      aurafm:  new AuraFMEngine(this.ctx),
+      fm6:     new FM6Engine(this.ctx),
+      drone:   new DroneEngine(this.ctx),
+      ambient: new AmbientEngine(this.ctx)
+    };
+
+    Object.values(this.engines).forEach(e => {
+      e.disconnectOutput();
+      this.mixer.connectEngine(e);
+    });
+
+    this.sensors = new SensorBus(this.ctx);
+    this.fingerprint = new MaqamFingerprint();
+    this.matrix = new ModulationMatrix(this, this.sensors);
+    this.brain = new GenerativeBrain(this.bus, { seed: 42, interval: 3500 });
+
+    this.bus.on('brain:tune', (e) => {
+      this.engines.aurafm.setParam('fmPitch', e.freq);
+      this.engines.fm6.setParam('pitch', e.freq);
+    });
+    this.bus.on('brain:timbre', (e) => {
+      this.engines.aurafm.setParam('fmRatio', e.ratio);
+      this.engines.aurafm.setParam('fmIndex', e.index);
+    });
+    this.bus.on('brain:atmosphere', (e) => {
+      this.engines.drone.setParam('cutoff', e.cutoff);
+    });
+
+    this._ready = true;
+    window.AuraMulti = this;
+    window.dispatchEvent(new CustomEvent('aura:ready'));
+  }
+
+  startAll() {
+    this.ensureReady();
+    Object.values(this.engines).forEach(e => e.start());
+    this.brain.start();
+  }
+  stopAll() {
+    Object.values(this.engines).forEach(e => e.stop());
+    this.brain.stop();
+  }
+  setMaster(v) { this.mixer?.setMaster(v); }
+}
+
+// =====================================================================
+// 8. FACTORY PRESETS
+// =====================================================================
+const FACTORY_PRESETS = [
+  { id: 'oud',     label: '🪕 عود شرقي',     target: 'mpepoly', params: { waveform: 1, modRatio: 2.0, modIndex: 55, cutoff: 1850, resonance: 1.8, attack: 0.008, release: 0.60 } },
+  { id: 'nay',     label: '🎋 ناي هوائي',     target: 'mpepoly', params: { waveform: 2, modRatio: 1.0, modIndex: 14, cutoff: 2300, resonance: 1.2, attack: 0.075, release: 0.45 } },
+  { id: 'qanun',   label: '✨ قانون كريستال', target: 'mpepoly', params: { waveform: 0, modRatio: 3.0, modIndex: 75, cutoff: 3800, resonance: 2.4, attack: 0.005, release: 0.90 } },
+  { id: 'strings', label: '🎻 كمان / ربابة',  target: 'mpepoly', params: { waveform: 0, modRatio: 1.0, modIndex: 18, cutoff: 1650, resonance: 2.8, attack: 0.140, release: 0.75 } },
+  { id: 'dx7',     label: '🎹 DX7 E-Piano',  target: 'mpepoly', params: { waveform: 2, modRatio: 4.0, modIndex: 88, cutoff: 3400, resonance: 1.0, attack: 0.006, release: 0.70 } },
+  { id: 'bass',    label: '🔊 باس عميق',     target: 'mpepoly', params: { waveform: 0, modRatio: 0.5, modIndex: 28, cutoff: 520,  resonance: 3.5, attack: 0.012, release: 0.35 } },
+  { id: 'fm1ep',   label: '🎛 FM1 E-Piano',  target: 'fm1', params: { osc1Wave: 2, osc2Wave: 0, fmAmount: 0.35, fmRatio: 3.01, cutoff1: 2600, res1: 2.5, f1Env: 2200, attack: 0.006, decay: 0.9, sustain: 0.35, release: 0.65, lfo1Rate: 5, lfo1ToFilter: 0.08 } },
+  { id: 'fm1pad',  label: '🌊 FM1 باد',      target: 'fm1', params: { osc1Wave: 2, osc2Wave: 1, osc2Level: 0.6, unison: 3, spread: 0.8, cutoff1: 1400, res1: 3, f1Env: 2600, attack: 0.5, decay: 0.8, sustain: 0.7, release: 1.4, lfo1Rate: 0.4, lfo1ToFilter: 0.25, lfo1ToPitch: 0.06 } },
+  { id: 'fm1bell', label: '🔔 FM1 جرس',      target: 'fm1', params: { osc1Wave: 0, osc2Wave: 0, fmAmount: 0.9, fmRatio: 3.97, ringLevel: 0.4, cutoff1: 5000, res1: 1, f1Env: 1000, attack: 0.003, decay: 1.6, sustain: 0.05, release: 2.0 } },
+  { id: 'sf2',     label: '📂 SF2 SoundFont', target: 'sf2',     params: {} },
+  { id: 'fm6bell', label: '🔔 FM6 معدني',    target: 'fm6',     params: { modIndex: 4.5, op4Ratio: 3.5, op5Ratio: 1.5, op6Ratio: 2.0 } },
+  { id: 'drone',   label: '🏜️ درون صحراوي',  target: 'drone',   params: { cutoff: 680, resonance: 3.8, detune: 0.45, level: 0.45 } },
+  { id: 'ambient', label: '🌌 باد محيطي',    target: 'ambient', params: { space: 0.85, density: 0.6, level: 0.38 } }
+];
+
+// =====================================================================
+// 9. SCALES DATABASE
+// =====================================================================
+const ROOTS = [
+  { name: 'C / دو (راست)', midi: 0 }, { name: 'C# / دو#', midi: 1 },
+  { name: 'D / ري (دوكاه)', midi: 2 }, { name: 'D# / ري#', midi: 3 },
+  { name: 'E / مي (بوسليك)', midi: 4 }, { name: 'F / فا (جهاركاه)', midi: 5 },
+  { name: 'F# / فا#', midi: 6 }, { name: 'G / صول (نوى)', midi: 7 },
+  { name: 'G# / صول#', midi: 8 }, { name: 'A / لا (حسيني)', midi: 9 },
+  { name: 'A# / لا#', midi: 10 }, { name: 'B / سي (ماهور)', midi: 11 }
+];
+
+const SCALES = {
+  rast:       { group: 'طبوع ومقامات عربية', name: 'رصد / راست (Rast)',       intervals: [0, 2, 3.5, 5, 7, 9, 10.5] },
+  bayati:     { group: 'طبوع ومقامات عربية', name: 'بياتي (Bayati)',           intervals: [0, 1.5, 3, 5, 7, 8, 10] },
+  hijaz:      { group: 'طبوع ومقامات عربية', name: 'حجاز (Hijaz)',             intervals: [0, 1, 4, 5, 7, 8, 10] },
+  sikah:      { group: 'طبوع ومقامات عربية', name: 'سيكاه (Sikah)',             intervals: [0, 1.5, 3.5, 5.5, 7, 8.5, 10.5] },
+  saba:       { group: 'طبوع ومقامات عربية', name: 'صبا (Saba)',               intervals: [0, 1.5, 3, 4, 7, 8, 10] },
+  nahawand:   { group: 'طبوع ومقامات عربية', name: 'نهوند (Nahawand)',         intervals: [0, 2, 3, 5, 7, 8, 11] },
+  ajam:       { group: 'طبوع ومقامات عربية', name: 'عجم (Ajam)',               intervals: [0, 2, 4, 5, 7, 9, 11] },
+  kurd:       { group: 'طبوع ومقامات عربية', name: 'كرد (Kurd)',               intervals: [0, 1, 3, 5, 7, 8, 10] },
+  iraq:       { group: 'طبوع ومقامات عربية', name: 'عراق (Iraq)',              intervals: [0, 1.5, 3.5, 5, 6.5, 8.5, 10.5] },
+  zidan:      { group: 'طبوع ومقامات عربية', name: 'زيدان / حجاز كار (Zidan)', intervals: [0, 1, 4, 5, 7, 8, 11] },
+  ramlmaya:   { group: 'طبوع ومقامات عربية', name: 'رمل الماية (Raml al-Maya)',intervals: [0, 1.5, 3, 5, 7, 9, 10] },
+  mazmoum:    { group: 'طبوع ومقامات عربية', name: 'مزموم (Mazmoum)',          intervals: [0, 2, 4, 5, 7, 9, 10.5] },
+  nikriz:     { group: 'طبوع ومقامات عربية', name: 'نكريز (Nikriz)',           intervals: [0, 2, 3, 6, 7, 9, 10] },
+  major:      { group: 'مقامات وسلالم عالمية', name: 'Major (Ionian)',          intervals: [0, 2, 4, 5, 7, 9, 11] },
+  minor:      { group: 'مقامات وسلالم عالمية', name: 'Natural Minor (Aeolian)', intervals: [0, 2, 3, 5, 7, 8, 10] },
+  harm_minor: { group: 'مقامات وسلالم عالمية', name: 'Harmonic Minor',          intervals: [0, 2, 3, 5, 7, 8, 11] },
+  dorian:     { group: 'مقامات وسلالم عالمية', name: 'Dorian',                  intervals: [0, 2, 3, 5, 7, 9, 10] },
+  phrygian:   { group: 'مقامات وسلالم عالمية', name: 'Phrygian',                intervals: [0, 1, 3, 5, 7, 8, 10] },
+  lydian:     { group: 'مقامات وسلالم عالمية', name: 'Lydian',                  intervals: [0, 2, 4, 6, 7, 9, 11] },
+  mixolydian: { group: 'مقامات وسلالم عالمية', name: 'Mixolydian',              intervals: [0, 2, 4, 5, 7, 9, 10] },
+  pent_maj:   { group: 'مقامات وسلالم عالمية', name: 'Major Pentatonic',        intervals: [0, 2, 4, 7, 9] },
+  pent_min:   { group: 'مقامات وسلالم عالمية', name: 'Minor Pentatonic',        intervals: [0, 3, 5, 7, 10] },
+  blues:      { group: 'مقامات وسلالم عالمية', name: 'Blues',                   intervals: [0, 3, 5, 6, 7, 10] },
+  hirajoshi:  { group: 'مقامات وسلالم عالمية', name: 'Hirajoshi (ياباني)',      intervals: [0, 2, 3, 7, 8] },
+  wholetone:  { group: 'مقامات وسلالم عالمية', name: 'Whole Tone',              intervals: [0, 2, 4, 6, 8, 10] },
+  chromatic:  { group: 'مقامات وسلالم عالمية', name: 'Chromatic (12-TET)',      intervals: [0,1,2,3,4,5,6,7,8,9,10,11] }
+};
+
+const NOTE_NAMES_W = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const NOTE_NAMES_AR = ['دو','دو#','ري','ري#','مي','فا','فا#','صول','صول#','لا','لا#','سي'];
+
+function formatMicroNote(midiFloat) {
+  const oct = Math.floor(midiFloat / 12) - 1;
+  const semi = ((midiFloat % 12) + 12) % 12;
+  const baseIdx = Math.floor(semi);
+  const frac = semi - baseIdx;
+  if (Math.abs(frac - 0.5) < 0.05) {
+    const nextIdx = (baseIdx + 1) % 12;
+    return { w: `${NOTE_NAMES_W[nextIdx]}½♭${oct}`, ar: `${NOTE_NAMES_AR[nextIdx]} نص بيمول`, isQuarter: true };
+  }
+  return { w: `${NOTE_NAMES_W[baseIdx]}${oct}`, ar: NOTE_NAMES_AR[baseIdx], isQuarter: false };
+}
+
+// =====================================================================
+// 10. BANDLAB MPE PADS CONTROLLER
+// =====================================================================
+class MPEPadsController {
+  constructor(app) {
+    this.app = app;
+    this.scaleKey = 'rast';
+    this.rootOffset = 0;
+    this.baseOctave = 3;
+    this.targetId = 'mpepoly';
+    this.bendRange = 12;
+    this.hold = false;
+
+    this.activePointers = new Map();
+    this.heldPads = new Map();
+    this.channelPool = Array.from({ length: 14 }, (_, i) => i + 2);
+    this.usedChannels = new Set();
+    window.AuraPads = this;
+
+    this._initPresetsBar();
+    this._initSF2Controls();
+    this._initControls();
+    this._initMIDI();
+    this.renderPads();
+  }
+
+  _allocChannel() {
+    for (const ch of this.channelPool) {
+      if (!this.usedChannels.has(ch)) { this.usedChannels.add(ch); return ch; }
+    }
+    const ch = this.channelPool.shift();
+    this.channelPool.push(ch);
+    return ch;
+  }
+  _freeChannel(ch) { this.usedChannels.delete(ch); }
+
+  _getTargetEngine() {
+    this.app.ensureReady();
+    return this.app.engines[this.targetId];
+  }
+
+  _initPresetsBar() {
+    const bar = document.getElementById('presetsBar');
+    FACTORY_PRESETS.forEach((pr, idx) => {
+      const btn = document.createElement('button');
+      btn.className = 'preset-btn' + (idx === 0 ? ' selected' : '');
+      btn.textContent = pr.label;
+      btn.addEventListener('click', () => {
+        bar.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+
+        this.app.ensureReady();
+        this.targetId = pr.target;
+        document.getElementById('sel_target').value = pr.target;
+
+        const eng = this.app.engines[pr.target];
+        if (pr.target === 'mpepoly') {
+          eng.applyPreset(pr.params);
+        } else {
+          for (const [k, v] of Object.entries(pr.params)) eng.setParam(k, v);
+        }
+        syncUIForEngine(pr.target, eng);
+      });
+      bar.appendChild(btn);
+    });
+  }
+
+  _initSF2Controls() {
+    const fileIn = document.getElementById('in_sf2_file');
+    const selPreset = document.getElementById('sel_sf2_preset');
+    const statusEl = document.getElementById('sf2_status');
+
+    const refreshSF2Dropdown = (sf2) => {
+      selPreset.innerHTML = '';
+      sf2.presets.forEach((p, idx) => {
+        const opt = document.createElement('option');
+        opt.value = idx;
+        opt.textContent = `${String(p.bank).padStart(3,'0')}:${String(p.preset).padStart(3,'0')} — ${p.name}`;
+        if (idx === sf2.currentPresetIdx) opt.selected = true;
+        selPreset.appendChild(opt);
+      });
+    };
+
+    window.addEventListener('aura:ready', () => {
+      const sf2 = this.app.engines.sf2;
+      sf2._build();
+      refreshSF2Dropdown(sf2);
+    });
+
+    selPreset.addEventListener('change', () => {
+      this.app.ensureReady();
+      this.app.engines.sf2.setPresetIndex(+selPreset.value);
+      this.targetId = 'sf2';
+      document.getElementById('sel_target').value = 'sf2';
+    });
+
+    fileIn.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      this.app.ensureReady();
+      const sf2 = this.app.engines.sf2;
+      try {
+        statusEl.textContent = `جاري تحليل ${file.name}...`;
+        const buf = await file.arrayBuffer();
+        const res = sf2.loadSF2Buffer(buf, file.name);
+        refreshSF2Dropdown(sf2);
+        this.targetId = 'sf2';
+        document.getElementById('sel_target').value = 'sf2';
+        statusEl.textContent = `تم التحميل: ${res.bankName} (${res.presets.length} صوت)`;
+      } catch (err) {
+        statusEl.textContent = `خطأ في SF2: ${err.message}`;
+        console.error(err);
+      }
+    });
+  }
+
+  _initControls() {
+    const selScale = document.getElementById('sel_scale');
+    const groups = {};
+    for (const [key, sc] of Object.entries(SCALES)) {
+      if (!groups[sc.group]) {
+        const og = document.createElement('optgroup'); og.label = sc.group;
+        groups[sc.group] = og; selScale.appendChild(og);
+      }
+      const opt = document.createElement('option'); opt.value = key; opt.textContent = sc.name;
+      if (key === this.scaleKey) opt.selected = true;
+      groups[sc.group].appendChild(opt);
+    }
+    selScale.addEventListener('change', () => { this.panic(); this.scaleKey = selScale.value; this.renderPads(); });
+
+    const selRoot = document.getElementById('sel_root');
+    ROOTS.forEach(r => {
+      const opt = document.createElement('option'); opt.value = r.midi; opt.textContent = r.name;
+      selRoot.appendChild(opt);
+    });
+    selRoot.addEventListener('change', () => { this.panic(); this.rootOffset = +selRoot.value; this.renderPads(); });
+
+    document.getElementById('sel_oct').addEventListener('change', (e) => {
+      this.panic(); this.baseOctave = +e.target.value; this.renderPads();
+    });
+
+    document.getElementById('sel_target').addEventListener('change', (e) => {
+      this.targetId = e.target.value;
+    });
+
+    document.getElementById('sel_bend').addEventListener('change', (e) => { this.bendRange = +e.target.value; });
+
+    const btnHold = document.getElementById('btn_hold');
+    btnHold.addEventListener('click', () => {
+      this.hold = !this.hold;
+      btnHold.classList.toggle('active-toggle', this.hold);
+      if (!this.hold) this.panic();
+    });
+
+    document.getElementById('btn_panic').addEventListener('click', () => this.panic());
+  }
+
+  renderPads() {
+    const grid = document.getElementById('padsGrid');
+    grid.innerHTML = '';
+    const scale = SCALES[this.scaleKey];
+    const startMidi = (this.baseOctave + 1) * 12 + this.rootOffset;
+
+    const notes = [];
+    for (let oct = 0; oct < 2; oct++) {
+      scale.intervals.forEach((iv, deg) => notes.push({ midi: startMidi + oct * 12 + iv, oct, deg, iv }));
+    }
+    if (scale.intervals.length < 12) notes.push({ midi: startMidi + 24, oct: 2, deg: 0, iv: 0 });
+
+    notes.forEach((n, idx) => {
+      const info = formatMicroNote(n.midi);
+      const pad = document.createElement('div');
+      pad.className = 'pad'
+        + (n.deg === 0 ? ' root' : '')
+        + (info.isQuarter ? ' quarter' : '')
+        + (n.oct >= 1 ? ' oct2' : '');
+      pad.innerHTML = `
+        <div class="pad-y-bar"></div>
+        <div class="pad-xy-dot"></div>
+        <div class="pad-top">
+          <span>#${idx + 1}</span>
+          <span class="pad-badge">${n.deg === 0 ? 'أساس' : info.isQuarter ? '¼ تون' : 'O' + (n.oct + 1)}</span>
+        </div>
+        <div class="pad-note">${info.w}</div>
+        <div class="pad-sub">${info.ar}</div>
+      `;
+      pad.addEventListener('pointerdown', (e) => this._onPointerDown(e, pad, idx, n.midi));
+      pad.addEventListener('pointermove', (e) => this._onPointerMove(e));
+      pad.addEventListener('pointerup', (e) => this._onPointerUp(e));
+      pad.addEventListener('pointercancel', (e) => this._onPointerUp(e));
+      grid.appendChild(pad);
+    });
+  }
+
+  _calcMPE(e, state) {
+    const r = state.rect;
+    const dx = Math.max(-1, Math.min(1, (e.clientX - state.startX) / (r.width * 0.9)));
+    let bendSemitones = dx * this.bendRange;
+    const timbre = Math.max(0, Math.min(1, 1 - (e.clientY - r.top) / r.height));
+    let pressure = (e.pressure && e.pressure > 0 && e.pointerType !== 'mouse')
+      ? Math.max(0.1, Math.min(1, e.pressure))
+      : Math.max(0.2, Math.min(1, 0.35 + timbre * 0.65));
+
+    // تعبير حسّي: الميكروفون يرفع الضغط، والإمالة تضيف انحناءً حيًا
+    const s = this.app.sensors;
+    if (s?.micOn) pressure = Math.min(1, Math.max(pressure, s.values.micEnv * 1.25));
+    if (s?.tiltOn) bendSemitones += (s.values.tiltX - 0.5) * 6;
+
+    return { bendSemitones, timbre, pressure, normX: (e.clientX - r.left) / r.width };
+  }
+
+  _updatePadVisual(pad, normX, timbre) {
+    const bar = pad.querySelector('.pad-y-bar');
+    const dot = pad.querySelector('.pad-xy-dot');
+    if (bar) bar.style.height = `${Math.round(timbre * 100)}%`;
+    if (dot) {
+      dot.style.left = `${Math.max(8, Math.min(92, normX * 100))}%`;
+      dot.style.top = `${Math.max(8, Math.min(92, (1 - timbre) * 100))}%`;
+    }
+  }
+
+  _updateMonitor(ch, mpe) {
+    document.getElementById('mpe_voices').textContent = this.activePointers.size + this.heldPads.size;
+    document.getElementById('mpe_ch').textContent = ch ?? '-';
+    if (mpe) {
+      document.getElementById('mpe_x').textContent = `${mpe.bendSemitones >= 0 ? '+' : ''}${mpe.bendSemitones.toFixed(2)} st`;
+      document.getElementById('mpe_y').textContent = Math.round(mpe.timbre * 127);
+      document.getElementById('mpe_z').textContent = Math.round(mpe.pressure * 127);
+    }
+  }
+
+  _onPointerDown(e, pad, idx, midi) {
+    e.preventDefault();
+    pad.setPointerCapture(e.pointerId);
+    const engine = this._getTargetEngine();
+
+    if (this.hold && this.heldPads.has(idx)) {
+      const h = this.heldPads.get(idx);
+      h.engine.noteOff(h.midi, h.ch);
+      this._freeChannel(h.ch);
+      pad.classList.remove('active');
+      this._updatePadVisual(pad, 0.5, 0);
+      this.heldPads.delete(idx);
+      this._updateMonitor('-', null);
+      return;
+    }
+
+    const ch = this._allocChannel();
+    const rect = pad.getBoundingClientRect();
+    const state = { ch, pad, idx, midi, rect, startX: e.clientX, engine };
+    this.activePointers.set(e.pointerId, state);
+
+    const mpe = this._calcMPE(e, state);
+    pad.classList.add('active');
+    this._updatePadVisual(pad, mpe.normX, mpe.timbre);
+
+    this.app.fingerprint?.noteOn(midi);
+    engine.noteOn(midi, mpe.pressure, ch);
+    engine.setMPE(ch, mpe);
+    this._updateMonitor(ch, mpe);
+  }
+
+  _onPointerMove(e) {
+    const state = this.activePointers.get(e.pointerId);
+    if (!state) return;
+    const mpe = this._calcMPE(e, state);
+    this._updatePadVisual(state.pad, mpe.normX, mpe.timbre);
+    state.engine.setMPE(state.ch, mpe);
+    this._updateMonitor(state.ch, mpe);
+  }
+
+  _onPointerUp(e) {
+    const state = this.activePointers.get(e.pointerId);
+    if (!state) return;
+    this.activePointers.delete(e.pointerId);
+
+    if (this.hold) {
+      this.heldPads.set(state.idx, { ch: state.ch, midi: state.midi, pad: state.pad, engine: state.engine });
+      this._updateMonitor(state.ch, null);
+      return;
+    }
+
+    state.engine.noteOff(state.midi, state.ch);
+    this._freeChannel(state.ch);
+    state.pad.classList.remove('active');
+    this._updatePadVisual(state.pad, 0.5, 0);
+    this._updateMonitor('-', null);
+  }
+
+  panic() {
+    for (const s of this.activePointers.values()) {
+      s.engine?.noteOff(s.midi, s.ch);
+      this._freeChannel(s.ch);
+      s.pad.classList.remove('active');
+      this._updatePadVisual(s.pad, 0.5, 0);
+    }
+    this.activePointers.clear();
+    for (const h of this.heldPads.values()) {
+      h.engine?.noteOff(h.midi, h.ch);
+      this._freeChannel(h.ch);
+      h.pad.classList.remove('active');
+      this._updatePadVisual(h.pad, 0.5, 0);
+    }
+    this.heldPads.clear();
+    this._updateMonitor('-', null);
+  }
+
+  _initMIDI() {
+    if (!navigator.requestMIDIAccess) {
+      document.getElementById('mpe_midi').textContent = 'غير مدعوم بالمتصفح';
+      return;
+    }
+    navigator.requestMIDIAccess().then((access) => {
+      const chState = Array.from({ length: 16 }, () => ({ bendSemitones: 0, timbre: 0.5, pressure: 0.8 }));
+      const chEngine = new Array(16).fill(null);
+      const bindInputs = () => {
+        const count = access.inputs.size;
+        document.getElementById('mpe_midi').textContent = count > 0 ? `متصل (${count})` : 'لا يوجد جهاز';
+        access.inputs.forEach(input => {
+          input.onmidimessage = (msg) => {
+            const [st, d1, d2] = msg.data;
+            const type = st & 0xF0;
+            const ch = (st & 0x0F) + 1;
+            if (type === 0x90 && d2 > 0) {
+              const engine = this._getTargetEngine();
+              chEngine[ch] = engine;
+              chState[ch].pressure = d2 / 127;
+              this.app.fingerprint?.noteOn(d1);
+              engine.noteOn(d1, d2 / 127, ch);
+              engine.setMPE(ch, chState[ch]);
+            } else if (type === 0x80 || (type === 0x90 && d2 === 0)) {
+              (chEngine[ch] || this._getTargetEngine()).noteOff(d1, ch);
+            } else if (type === 0xE0) {
+              const val = ((d2 << 7) | d1) - 8192;
+              chState[ch].bendSemitones = (val / 8192) * this.bendRange;
+              (chEngine[ch] || this._getTargetEngine()).setMPE(ch, chState[ch]);
+            } else if (type === 0xB0 && d1 === 74) {
+              chState[ch].timbre = d2 / 127;
+              (chEngine[ch] || this._getTargetEngine()).setMPE(ch, chState[ch]);
+            } else if (type === 0xD0) {
+              chState[ch].pressure = d1 / 127;
+              (chEngine[ch] || this._getTargetEngine()).setMPE(ch, chState[ch]);
+            }
+          };
+        });
+      };
+      bindInputs();
+      access.onstatechange = bindInputs;
+    }).catch(() => {
+      document.getElementById('mpe_midi').textContent = 'مرفوض';
+    });
+  }
+}
+
+// =====================================================================
+// 11. UI BUILDER & SYNC
+// =====================================================================
+function syncUIForEngine(engineId, engine) {
+  const host = document.querySelector(`[data-params="${engineId}"]`);
+  if (!host) return;
+  host.querySelectorAll('input[type="range"][data-param]').forEach(slider => {
+    const p = slider.dataset.param;
+    const val = engine.getParam(p);
+    if (val != null) {
+      slider.value = val;
+      const out = host.querySelector(`output[data-out="${p}"]`);
+      if (out) out.textContent = (+val).toFixed(2);
+    }
+  });
+}
+
+function buildUI(app) {
+  const grid = document.getElementById('enginesGrid');
+  if (grid.children.length > 0) return;
+
+  for (const [id, engine] of Object.entries(app.engines)) {
+    const panel = document.createElement('div');
+    panel.className = 'panel';
+    panel.innerHTML = `
+      <h2><span>${engine.name}</span>
+        <button data-engine="${id}" class="engine-btn">▶</button></h2>
+      <div data-params="${id}"></div>
+    `;
+    grid.appendChild(panel);
+
+    const paramsHost = panel.querySelector(`[data-params="${id}"]`);
+    for (const [p, val] of Object.entries(engine.params)) {
+      const row = document.createElement('div');
+      row.className = 'row';
+      const label = document.createElement('label'); label.textContent = p;
+      const out = document.createElement('output');
+      out.dataset.out = p;
+      out.textContent = (+val).toFixed(2);
+      const slider = document.createElement('input');
+      slider.type = 'range';
+      slider.dataset.param = p;
+      const range = getRange(p);
+      slider.min = range.min; slider.max = range.max;
+      slider.step = range.step; slider.value = val;
+      slider.addEventListener('input', () => {
+        const v = +slider.value;
+        engine.setParam(p, v);
+        out.textContent = v.toFixed(2);
+      });
+      row.append(label, out);
+      paramsHost.append(row, slider);
+    }
+
+    const btn = panel.querySelector('.engine-btn');
+    btn.addEventListener('click', () => {
+      if (engine._started) { engine.stop(); btn.textContent = '▶'; btn.classList.remove('stop'); }
+      else { engine.start(); btn.textContent = '⏹'; btn.classList.add('stop'); }
+    });
+  }
+
+  const masterSlider = document.getElementById('in_master');
+  const masterOut = document.getElementById('out_master');
+  masterSlider.addEventListener('input', () => {
+    const v = +masterSlider.value;
+    app.setMaster(v);
+    masterOut.textContent = v.toFixed(2);
+  });
+
+  const brainBtn = document.getElementById('btn_brain');
+  brainBtn.addEventListener('click', () => {
+    if (app.brain._active) {
+      app.brain.stop(); brainBtn.textContent = '▶ تشغيل'; brainBtn.classList.remove('stop');
+    } else {
+      app.brain.start(); brainBtn.textContent = '⏹ إيقاف'; brainBtn.classList.add('stop');
+    }
+  });
+
+  buildMatrixUI(app);
+
+  document.getElementById('status').textContent = 'جاهز — 7 محركات + مستشعرات + مصفوفة تعديل حيّة بلا ازدواج وظائف.';
+}
+
+function getRange(param) {
+  if (/^osc\dWave$/.test(param)) return { min: 0, max: 3, step: 1 };
+  if (param === 'osc2Oct') return { min: -2, max: 2, step: 1 };
+  if (param === 'osc2Detune') return { min: -50, max: 50, step: 1 };
+  if (param === 'fmRatio') return { min: 0.25, max: 8, step: 0.05 };
+  if (param === 'fmAmount' || param === 'ringLevel') return { min: 0, max: 1, step: 0.01 };
+  if (param === 'glide') return { min: 0, max: 0.5, step: 0.005 };
+  if (param === 'unison') return { min: 1, max: 4, step: 1 };
+  if (param === 'f1Env') return { min: -4000, max: 8000, step: 10 };
+  if (param === 'f2Type') return { min: 0, max: 2, step: 1 };
+  if (/^lfo\dRate$/.test(param)) return { min: 0.05, max: 20, step: 0.05 };
+  if (/^lfo\d(ToFilter|ToPitch|Vib)$/.test(param)) return { min: 0, max: 1, step: 0.01 };
+  if (/waveform/i.test(param)) return { min: 0, max: 3, step: 1 };
+  if (/attackScale|releaseScale/i.test(param)) return { min: 0.1, max: 4, step: 0.05 };
+  if (/attack|release|filt/i.test(param)) return { min: 0.005, max: 2.5, step: 0.005 };
+  if (/pitch|Pitch/i.test(param))
+    return { min: 20, max: param.includes('Pitch') ? 880 : 12000, step: 1 };
+  if (/ratio|Ratio/i.test(param)) return { min: 0.25, max: 6, step: 0.05 };
+  if (/index/i.test(param)) return { min: 0, max: 200, step: 1 };
+  if (/level|Level|density|brightness|space|keytrack|spread/i.test(param)) return { min: 0, max: 1, step: 0.01 };
+  if (/resonance|res/i.test(param)) return { min: 0.1, max: 10, step: 0.1 };
+  if (/cutoff|Cutoff/i.test(param)) return { min: 20, max: 12000, step: 1 };
+  return { min: 0, max: 1, step: 0.01 };
+}
+
+// =====================================================================
+// 11B. واجهة المصفوفة + المستشعرات + فيبوناتشي + بصمة المقام
+// =====================================================================
+function buildMatrixUI(app) {
+  const sensBtn = (id, fn) => {
+    const b = document.getElementById(id);
+    b.addEventListener('click', async () => {
+      try {
+        b.classList.add('active-toggle');
+        const r = await fn();
+        if (r && r.temp != null) document.getElementById('ro_weather').textContent = `${r.temp.toFixed(0)}°C`;
+      } catch (err) {
+        b.classList.remove('active-toggle');
+        document.getElementById('matrixHelp').textContent = `تعذّر التفعيل: ${err.message}`;
+      }
+    });
+  };
+  sensBtn('btn_sens_mic', () => app.sensors.enableMic());
+  sensBtn('btn_sens_tilt', () => app.sensors.enableTilt());
+  sensBtn('btn_sens_cam', () => app.sensors.enableCam());
+  sensBtn('btn_sens_weather', () => app.sensors.enableWeather());
+
+  document.getElementById('btn_fib').addEventListener('click', (e) => {
+    window.__AURA_FIB__ = !window.__AURA_FIB__;
+    e.target.classList.toggle('active-toggle', window.__AURA_FIB__);
+  });
+
+  document.getElementById('btn_fp_reset').addEventListener('click', () => {
+    app.fingerprint.reset();
+    document.getElementById('ro_fp').textContent = 'لا بصمة بعد';
+  });
+
+  document.getElementById('btn_fp_apply').addEventListener('click', () => {
+    const best = app.fingerprint.analyze();
+    if (!best) {
+      document.getElementById('ro_fp').textContent = 'عزف 4 نغمات على الأقل';
+      return;
+    }
+    const pads = window.AuraPads;
+    pads.panic();
+    pads.scaleKey = best.scale;
+    pads.rootOffset = best.root;
+    document.getElementById('sel_scale').value = best.scale;
+    document.getElementById('sel_root').value = best.root;
+    pads.renderPads();
+    document.getElementById('ro_fp').textContent =
+      `${best.name} على ${ROOTS[best.root].name.split(' /')[0]} (${(best.score * 100).toFixed(0)}%)`;
+  });
+
+  // قراءات المستشعرات
+  setInterval(() => {
+    const v = app.sensors.values;
+    document.getElementById('ro_mic').textContent = v.mic.toFixed(2);
+    document.getElementById('ro_micenv').textContent = v.micEnv.toFixed(2);
+    document.getElementById('ro_tiltx').textContent = v.tiltX.toFixed(2);
+    document.getElementById('ro_tilty').textContent = v.tiltY.toFixed(2);
+    document.getElementById('ro_cam').textContent = v.cam.toFixed(2);
+    document.getElementById('matrixStatus').textContent = `${app.matrix.activeCount} مسارات نشطة`;
+  }, 120);
+
+  // الماكرو
+  const macroGrid = document.getElementById('macroGrid');
+  for (let i = 0; i < 8; i++) {
+    const item = document.createElement('div');
+    item.className = 'macro-item';
+    item.innerHTML = `<span>Macro ${i + 1}</span>`;
+    const sl = document.createElement('input');
+    sl.type = 'range'; sl.min = 0; sl.max = 1; sl.step = 0.01; sl.value = 0.5;
+    sl.addEventListener('input', () => { app.matrix.macros[i] = +sl.value; });
+    item.appendChild(sl);
+    macroGrid.appendChild(item);
+  }
+
+  // BPM
+  const bpm = document.getElementById('in_bpm');
+  bpm.addEventListener('input', () => {
+    app.matrix.bpm = +bpm.value;
+    document.getElementById('out_bpm').textContent = bpm.value;
+  });
+
+  // Step LFO + Gate
+  const stepEd = document.getElementById('stepEditor');
+  const gateEd = document.getElementById('gateEditor');
+  for (let i = 0; i < 16; i++) {
+    const s = document.createElement('input');
+    s.type = 'range'; s.min = 0; s.max = 1; s.step = 0.01; s.value = app.matrix.stepVals[i];
+    s.addEventListener('input', () => { app.matrix.stepVals[i] = +s.value; });
+    stepEd.appendChild(s);
+
+    const g = document.createElement('button');
+    g.textContent = i + 1;
+    g.className = app.matrix.gateVals[i] ? 'on' : '';
+    g.addEventListener('click', () => {
+      app.matrix.gateVals[i] = app.matrix.gateVals[i] ? 0 : 1;
+      g.classList.toggle('on', !!app.matrix.gateVals[i]);
+    });
+    gateEd.appendChild(g);
+  }
+
+  // خانات المصفوفة
+  const host = document.getElementById('slotsHost');
+  const engineIds = Object.keys(app.engines);
+  for (let i = 0; i < 8; i++) {
+    const row = document.createElement('div');
+    row.className = 'slot-row';
+    const srcSel = document.createElement('select');
+    MATRIX_SOURCES.forEach(s => {
+      const o = document.createElement('option'); o.value = s; o.textContent = s;
+      srcSel.appendChild(o);
+    });
+    const engSel = document.createElement('select');
+    ['off', ...engineIds].forEach(s => {
+      const o = document.createElement('option'); o.value = s; o.textContent = s;
+      engSel.appendChild(o);
+    });
+    const parSel = document.createElement('select');
+    const rebuildParams = () => {
+      parSel.innerHTML = '';
+      const o0 = document.createElement('option'); o0.value = 'off'; o0.textContent = 'off';
+      parSel.appendChild(o0);
+      if (engSel.value !== 'off' && app.engines[engSel.value]) {
+        Object.keys(app.engines[engSel.value].params).forEach(p => {
+          const o = document.createElement('option'); o.value = p; o.textContent = p;
+          parSel.appendChild(o);
+        });
+      }
+    };
+    engSel.addEventListener('change', () => { rebuildParams(); app.matrix.slots[i]._base = null; });
+    rebuildParams();
+
+    const amt = document.createElement('input');
+    amt.type = 'range'; amt.min = -1; amt.max = 1; amt.step = 0.01; amt.value = 0;
+    const beta = document.createElement('input');
+    beta.type = 'range'; beta.min = 0.05; beta.max = 3; beta.step = 0.05; beta.value = 0.5;
+
+    const slot = app.matrix.slots[i];
+    const sync = () => {
+      slot.src = srcSel.value; slot.engine = engSel.value; slot.param = parSel.value;
+      slot.amount = +amt.value; slot.beta = +beta.value;
+      slot._base = null; slot._f = null;
+    };
+    srcSel.addEventListener('change', sync);
+    parSel.addEventListener('change', sync);
+    amt.addEventListener('input', sync);
+    beta.addEventListener('input', sync);
+
+    row.append(srcSel, engSel, parSel, amt, beta);
+    host.appendChild(row);
+  }
+}
+
+// =====================================================================
+// 12. BOOT
+// =====================================================================
+const app = new AuraMulti();
+window.addEventListener('aura:ready', () => buildUI(window.AuraMulti));
+new MPEPadsController(app);
+</script>
+</body>
+</html>

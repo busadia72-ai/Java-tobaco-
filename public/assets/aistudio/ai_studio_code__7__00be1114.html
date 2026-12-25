@@ -1,0 +1,1280 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>AURA-MULTI — منصة محركات صوتية + MPE Pads</title>
+<style>
+  :root { --bg:#0d1117; --panel:#161b22; --border:#30363d; --text:#e6edf3;
+          --accent:#58a6ff; --green:#3fb950; --red:#f85149; --amber:#d29922;
+          --purple:#bc8cff; --muted:#8b949e; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font:13px/1.5 system-ui,-apple-system,sans-serif; padding:12px; }
+  h1 { font-size:16px; margin:0 0 12px; color:var(--accent); display:flex;
+       justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:12px; }
+  .panel { background:var(--panel); border:1px solid var(--border);
+           border-radius:10px; padding:12px; }
+  .panel h2 { font-size:13px; margin:0 0 10px; display:flex;
+              justify-content:space-between; align-items:center; gap:8px; }
+  .row { display:flex; justify-content:space-between; align-items:center;
+         margin:6px 0; font-size:12px; gap:8px; }
+  .row label { color:var(--muted); }
+  .row output { color:var(--accent); font-variant-numeric:tabular-nums; }
+  input[type=range] { width:100%; accent-color:var(--accent); }
+  select { background:#0d1117; color:var(--text); border:1px solid var(--border);
+           border-radius:6px; padding:5px 8px; font-size:12px; }
+  button { background:var(--green); color:#fff; border:0; padding:5px 12px;
+           border-radius:6px; cursor:pointer; font-size:12px; font-weight:600; }
+  button.stop { background:var(--red); }
+  button.ghost { background:transparent; border:1px solid var(--border); color:var(--text); }
+  button.active-toggle { background:var(--accent); color:#0d1117; border-color:var(--accent); }
+  .master { margin-top:12px; }
+  .status { font-size:11px; color:var(--muted); margin-top:6px; }
+
+  /* ================= BANDLAB MPE PADS ================= */
+  .pads-panel { margin-bottom:12px; border-color:#388bfd55; }
+  .pads-toolbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; }
+  .ctrl-group { display:flex; align-items:center; gap:5px; background:#0d1117;
+                border:1px solid var(--border); border-radius:8px; padding:4px 8px; }
+  .ctrl-group span { font-size:11px; color:var(--muted); }
+  .mpe-monitor { display:flex; flex-wrap:wrap; gap:10px; font-size:11px; color:var(--muted);
+                 background:#0d1117; border:1px solid var(--border); border-radius:8px;
+                 padding:6px 10px; margin-bottom:10px; font-variant-numeric:tabular-nums; }
+  .mpe-monitor b { color:var(--accent); }
+  .pads-grid {
+    display:grid;
+    grid-template-columns:repeat(auto-fill, minmax(84px, 1fr));
+    gap:8px;
+    user-select:none;
+    -webkit-user-select:none;
+    touch-action:none;
+  }
+  .pad {
+    position:relative;
+    height:88px;
+    border-radius:10px;
+    background:linear-gradient(160deg, #1f2630 0%, #141920 100%);
+    border:1px solid #30363d;
+    display:flex;
+    flex-direction:column;
+    justify-content:space-between;
+    padding:7px 8px;
+    cursor:pointer;
+    overflow:hidden;
+    touch-action:none;
+    transition:border-color .08s, box-shadow .08s, transform .06s;
+  }
+  .pad.root { border-color:#d2992288; background:linear-gradient(160deg, #27231a 0%, #16181d 100%); }
+  .pad.quarter { border-color:#bc8cff88; }
+  .pad.oct2 { box-shadow:inset 0 2px 0 rgba(88,166,255,.35); }
+  .pad.active {
+    border-color:var(--accent);
+    box-shadow:0 0 18px rgba(88,166,255,.45), inset 0 0 14px rgba(88,166,255,.25);
+    transform:scale(.97);
+  }
+  .pad-top { display:flex; justify-content:space-between; align-items:center; font-size:10px; color:var(--muted); z-index:2; }
+  .pad-badge { padding:1px 4px; border-radius:4px; background:#0d1117aa; font-size:9px; }
+  .pad.root .pad-badge { color:var(--amber); }
+  .pad.quarter .pad-badge { color:var(--purple); }
+  .pad-note { font-size:14px; font-weight:700; color:var(--text); text-align:center; z-index:2; }
+  .pad-sub { font-size:10px; color:var(--muted); text-align:center; z-index:2; }
+  .pad-y-bar {
+    position:absolute; left:0; right:0; bottom:0; height:0%;
+    background:linear-gradient(to top, rgba(63,185,80,.38), rgba(88,166,255,.22));
+    pointer-events:none; z-index:1;
+  }
+  .pad-xy-dot {
+    position:absolute; width:12px; height:12px; border-radius:50%;
+    background:#fff; box-shadow:0 0 8px var(--accent);
+    transform:translate(-50%,-50%); pointer-events:none; display:none; z-index:3;
+  }
+  .pad.active .pad-xy-dot { display:block; }
+</style>
+</head>
+<body>
+
+<h1>
+  <span>🎛️ AURA-MULTI — منصة محركات صوتية + مربعات MPE</span>
+  <span style="font-size:11px;color:var(--muted)">دعم اللمس المتعدد + ربع التون + Web MIDI MPE</span>
+</h1>
+
+<!-- لوحة مربعات العزف بنظام باندلاب و MPE -->
+<div class="panel pads-panel" id="padsPanel">
+  <h2>
+    <span>🎹 مربعات العزف (BandLab MPE — أوكتافان)</span>
+    <div style="display:flex;gap:6px;">
+      <button id="btn_hold" class="ghost" title="تثبيت النغمات (Latch)">Hold</button>
+      <button id="btn_panic" class="ghost" title="إيقاف جميع الأصوات">Panic ⏹</button>
+    </div>
+  </h2>
+
+  <div class="pads-toolbar">
+    <div class="ctrl-group">
+      <span>المقام / الطبع:</span>
+      <select id="sel_scale"></select>
+    </div>
+    <div class="ctrl-group">
+      <span>الركوز (Root):</span>
+      <select id="sel_root"></select>
+    </div>
+    <div class="ctrl-group">
+      <span>الأوكتاف:</span>
+      <select id="sel_oct">
+        <option value="2">Oct 2-3</option>
+        <option value="3" selected>Oct 3-4</option>
+        <option value="4">Oct 4-5</option>
+        <option value="5">Oct 5-6</option>
+      </select>
+    </div>
+    <div class="ctrl-group">
+      <span>المحرك المستهدف:</span>
+      <select id="sel_target">
+        <option value="mpepoly" selected>MPE Poly (8 أصوات مستقلة)</option>
+        <option value="aurafm">AURA-FM</option>
+        <option value="fm6">FM6 (DX7-style)</option>
+        <option value="drone">Drone</option>
+        <option value="ambient">Ambient (Gen)</option>
+      </select>
+    </div>
+    <div class="ctrl-group">
+      <span>مدى Bend (MPE):</span>
+      <select id="sel_bend">
+        <option value="2">±2 st</option>
+        <option value="12" selected>±12 st</option>
+        <option value="24">±24 st</option>
+        <option value="48">±48 st</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="mpe-monitor" id="mpeMonitor">
+    <span>الأصوات النشطة: <b id="mpe_voices">0</b></span>
+    <span>القناة: <b id="mpe_ch">-</b></span>
+    <span>X (Pitch Bend): <b id="mpe_x">0.00 st</b></span>
+    <span>Y (CC74 Timbre): <b id="mpe_y">64</b></span>
+    <span>Z (Pressure): <b id="mpe_z">0</b></span>
+    <span>MIDI: <b id="mpe_midi">في الانتظار</b></span>
+  </div>
+
+  <div class="pads-grid" id="padsGrid"></div>
+</div>
+
+<div class="grid" id="enginesGrid"></div>
+
+<div class="panel master">
+  <h2>Master & Brain</h2>
+  <div class="row"><label>Master Level</label>
+    <output id="out_master">0.80</output></div>
+  <input type="range" id="in_master" min="0" max="1" step="0.01" value="0.8">
+  <div class="row" style="margin-top:10px;">
+    <label>Generative Brain</label>
+    <button id="btn_brain" class="ghost">▶ تشغيل</button>
+  </div>
+  <div class="status" id="status">اضغط أي مربع عزف أو زر ▶ لبدء الصوت فوراً</div>
+</div>
+
+<script>
+'use strict';
+
+// =====================================================================
+// 1. EVENT BUS
+// =====================================================================
+class EventBus {
+  constructor() { this._m = new Map(); }
+  on(e, cb) { (this._m.get(e) ?? this._m.set(e, new Set()).get(e)).add(cb);
+              return () => this.off(e, cb); }
+  off(e, cb) { this._m.get(e)?.delete(cb); }
+  emit(e, d) {
+    this._m.get(e)?.forEach(cb => { try { cb(d); } catch(x){ console.error(x); } });
+    this._m.get('*')?.forEach(cb => { try { cb({e,d}); } catch(x){} });
+  }
+}
+
+// =====================================================================
+// 2. PRNG
+// =====================================================================
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+function midiToFreq(midiFloat) {
+  return 440 * Math.pow(2, (midiFloat - 69) / 12);
+}
+
+// =====================================================================
+// 3. BASE ENGINE (واجهة موحدة + دعم MPE)
+// =====================================================================
+class BaseEngine {
+  constructor(ctx, opts = {}) {
+    this.ctx = ctx;
+    this.id = opts.id || 'base';
+    this.name = opts.name || 'Base';
+    this.params = {};
+    this._started = false;
+    this._built = false;
+    this._gate = null;
+    this._masterOut = null;
+  }
+
+  _build() { throw new Error('Subclass must implement _build()'); }
+
+  start() {
+    if (this._started) return;
+    this._build();
+    if (this.ctx.state === 'suspended') this.ctx.resume();
+    this._rampGate(1, 0.08);
+    this._started = true;
+    this._onStart?.();
+  }
+
+  stop() {
+    if (!this._started) return;
+    this._rampGate(0, 0.15);
+    this._started = false;
+    this._onStop?.();
+  }
+
+  _rampGate(target, time) {
+    const g = this._gate.gain;
+    const t = this.ctx.currentTime;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(g.value, t);
+    g.linearRampToValueAtTime(target, t + time);
+  }
+
+  noteOn(midi, velocity = 1, ch = 2) {}
+  noteOff(midi, ch = 2) {}
+  setMPE(ch, { bendSemitones = 0, timbre = 0.5, pressure = 0.8 } = {}) {}
+
+  setParam(id, value) {
+    if (!(id in this.params)) { console.warn(`[${this.id}] unknown: ${id}`); return; }
+    this.params[id] = value;
+    this._applyParam(id, value);
+  }
+  getParam(id) { return this.params[id] ?? null; }
+  getParamList() { return Object.keys(this.params); }
+  _applyParam(id, value) {}
+
+  getOutput() { this._build(); return this._masterOut; }
+  connectTo(node) {
+    this._build();
+    try { this._masterOut.disconnect(); } catch(_) {}
+    this._masterOut.connect(node);
+  }
+  disconnectOutput() {
+    if (!this._masterOut) return;
+    try { this._masterOut.disconnect(); } catch(_) {}
+    this._masterOut.connect(this.ctx.destination);
+  }
+  dispose() { this.stop(); try { this._masterOut?.disconnect(); } catch(_) {} }
+}
+
+// =====================================================================
+// 3B. MPE POLY ENGINE (8 أصوات مستقلة بدون طقطقة للمربعات)
+// =====================================================================
+class MPEPolyEngine extends BaseEngine {
+  constructor(ctx, opts = {}) {
+    super(ctx, { ...opts, id: 'mpepoly', name: 'MPE Poly (8-Voice)' });
+    this.params = {
+      modRatio: 2.0, modIndex: 40, cutoff: 2400, resonance: 2.0,
+      attack: 0.015, release: 0.25, masterLevel: 0.70
+    };
+    this._voices = [];
+  }
+
+  _build() {
+    if (this._built) return; this._built = true;
+    const c = this.ctx;
+    const preMix = c.createGain();
+    const gate = c.createGain(); gate.gain.value = 0;
+    const masterOut = c.createGain(); masterOut.gain.value = this.params.masterLevel;
+
+    for (let i = 0; i < 8; i++) {
+      const carrier = c.createOscillator(); carrier.type = 'sawtooth';
+      carrier.frequency.value = 220;
+      const mod = c.createOscillator(); mod.type = 'sine';
+      mod.frequency.value = 440;
+      const modGain = c.createGain(); modGain.gain.value = this.params.modIndex;
+
+      const filter = c.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = this.params.cutoff;
+      filter.Q.value = this.params.resonance;
+
+      const envGain = c.createGain();
+      envGain.gain.value = 0;
+
+      mod.connect(modGain);
+      modGain.connect(carrier.frequency);
+      carrier.connect(filter);
+      filter.connect(envGain);
+      envGain.connect(preMix);
+
+      carrier.start();
+      mod.start();
+
+      this._voices.push({
+        active: false, ch: -1, baseMidi: 60, bend: 0, timbre: 0.5, pressure: 0.8,
+        lastUsed: 0, carrier, mod, modGain, filter, envGain
+      });
+    }
+
+    preMix.connect(gate);
+    gate.connect(masterOut);
+    masterOut.connect(c.destination);
+
+    this._gate = gate;
+    this._masterOut = masterOut;
+    this._nodes = { preMix, gate, masterOut };
+  }
+
+  noteOn(midi, vel = 0.85, ch = 2) {
+    if (!this._started) this.start();
+    const t = this.ctx.currentTime;
+    let v = this._voices.find(x => !x.active);
+    if (!v) v = this._voices.reduce((a, b) => (a.lastUsed < b.lastUsed ? a : b));
+
+    v.active = true;
+    v.ch = ch;
+    v.baseMidi = midi;
+    v.bend = 0;
+    v.timbre = 0.5;
+    v.pressure = vel;
+    v.lastUsed = performance.now();
+
+    const f = midiToFreq(midi);
+    v.carrier.frequency.setTargetAtTime(f, t, 0.004);
+    v.mod.frequency.setTargetAtTime(f * this.params.modRatio, t, 0.004);
+    v.filter.frequency.setTargetAtTime(this.params.cutoff, t, 0.01);
+    v.modGain.gain.setTargetAtTime(this.params.modIndex, t, 0.01);
+
+    const g = v.envGain.gain;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(g.value, t);
+    g.linearRampToValueAtTime(Math.max(0.08, vel) * 0.35, t + this.params.attack);
+  }
+
+  setMPE(ch, { bendSemitones = 0, timbre = 0.5, pressure = 0.8 } = {}) {
+    const t = this.ctx.currentTime;
+    for (const v of this._voices) {
+      if (!v.active || v.ch !== ch) continue;
+      v.bend = bendSemitones;
+      v.timbre = timbre;
+      v.pressure = pressure;
+
+      const f = midiToFreq(v.baseMidi + bendSemitones);
+      v.carrier.frequency.setTargetAtTime(f, t, 0.012);
+      v.mod.frequency.setTargetAtTime(f * this.params.modRatio, t, 0.012);
+
+      // Y-axis Timbre: فلتر + عمق FM
+      const cut = Math.max(80, Math.min(14000, this.params.cutoff * (0.2 + timbre * 2.4)));
+      v.filter.frequency.setTargetAtTime(cut, t, 0.015);
+      v.modGain.gain.setTargetAtTime(this.params.modIndex * (0.2 + timbre * 2.2), t, 0.015);
+
+      // Z-axis Pressure: شدة الصوت
+      const lvl = (0.12 + pressure * 0.88) * 0.35;
+      v.envGain.gain.setTargetAtTime(lvl, t, 0.02);
+    }
+  }
+
+  noteOff(midi, ch = 2) {
+    const t = this.ctx.currentTime;
+    for (const v of this._voices) {
+      if (!v.active) continue;
+      if (ch != null ? v.ch === ch : Math.abs(v.baseMidi - midi) < 0.01) {
+        v.active = false;
+        const g = v.envGain.gain;
+        g.cancelScheduledValues(t);
+        g.setValueAtTime(g.value, t);
+        g.setTargetAtTime(0, t, Math.max(0.01, this.params.release / 3));
+      }
+    }
+  }
+
+  _applyParam(id, v) {
+    if (!this._built) return;
+    const t = this.ctx.currentTime, S = 0.03;
+    if (id === 'masterLevel') this._masterOut.gain.setTargetAtTime(v, t, S);
+    else if (id === 'resonance') this._voices.forEach(vc => vc.filter.Q.setTargetAtTime(v, t, S));
+    else if (id === 'cutoff') this._voices.forEach(vc => vc.filter.frequency.setTargetAtTime(v, t, S));
+    else if (id === 'modIndex') this._voices.forEach(vc => vc.modGain.gain.setTargetAtTime(v, t, S));
+  }
+}
+
+// =====================================================================
+// 4. AURA-FM
+// =====================================================================
+class AuraFMEngine extends BaseEngine {
+  constructor(ctx, opts = {}) {
+    super(ctx, { ...opts, id: 'aurafm', name: 'AURA-FM' });
+    this.params = {
+      fmPitch: 220, fmRatio: 2, fmIndex: 50, fmLevel: 0.35,
+      dronePitch: 55, droneCutoff: 400, droneLevel: 0.25,
+      masterLevel: 0.75
+    };
+    this._activeNotes = new Map();
+  }
+  _build() {
+    if (this._built) return; this._built = true;
+    const c = this.ctx;
+    const preMix = c.createGain();
+    const gate = c.createGain(); gate.gain.value = 0;
+    const masterOut = c.createGain(); masterOut.gain.value = this.params.masterLevel;
+
+    const carrier = c.createOscillator(); carrier.type = 'sine';
+    carrier.frequency.value = this.params.fmPitch;
+    const mod = c.createOscillator(); mod.type = 'sine';
+    mod.frequency.value = this.params.fmPitch * this.params.fmRatio;
+    const modGain = c.createGain(); modGain.gain.value = this.params.fmIndex;
+    const fmOut = c.createGain(); fmOut.gain.value = this.params.fmLevel;
+
+    mod.connect(modGain); modGain.connect(carrier.frequency);
+    carrier.connect(fmOut); fmOut.connect(preMix);
+
+    const drone = c.createOscillator(); drone.type = 'sawtooth';
+    drone.frequency.value = this.params.dronePitch;
+    const droneFilter = c.createBiquadFilter();
+    droneFilter.type = 'lowpass'; droneFilter.frequency.value = this.params.droneCutoff;
+    droneFilter.Q.value = 2;
+    const droneOut = c.createGain(); droneOut.gain.value = this.params.droneLevel;
+    drone.connect(droneFilter); droneFilter.connect(droneOut); droneOut.connect(preMix);
+
+    preMix.connect(gate); gate.connect(masterOut); masterOut.connect(c.destination);
+    carrier.start(); mod.start(); drone.start();
+
+    this._gate = gate; this._masterOut = masterOut;
+    this._nodes = { preMix, gate, masterOut, carrier, mod, modGain, fmOut,
+                    drone, droneFilter, droneOut };
+  }
+  _applyParam(id, v) {
+    if (!this._nodes) return;
+    const t = this.ctx.currentTime, S = 0.03, n = this._nodes;
+    switch (id) {
+      case 'fmPitch':
+        n.carrier.frequency.setTargetAtTime(v, t, S);
+        n.mod.frequency.setTargetAtTime(v * this.params.fmRatio, t, S); break;
+      case 'fmRatio': n.mod.frequency.setTargetAtTime(this.params.fmPitch * v, t, S); break;
+      case 'fmIndex': n.modGain.gain.setTargetAtTime(v, t, S); break;
+      case 'fmLevel': n.fmOut.gain.setTargetAtTime(v, t, S); break;
+      case 'dronePitch': n.drone.frequency.setTargetAtTime(v, t, S); break;
+      case 'droneCutoff': n.droneFilter.frequency.setTargetAtTime(v, t, 0.05); break;
+      case 'droneLevel': n.droneOut.gain.setTargetAtTime(v, t, S); break;
+      case 'masterLevel': n.masterOut.gain.setTargetAtTime(v, t, S); break;
+    }
+  }
+  noteOn(midi, vel = 1, ch = 2) {
+    if (!this._started) this.start();
+    this._activeNotes.set(ch, midi);
+    this.setParam('fmPitch', midiToFreq(midi));
+    this.setParam('fmLevel', Math.max(0.15, vel * 0.6));
+  }
+  setMPE(ch, { bendSemitones = 0, timbre = 0.5, pressure = 0.8 } = {}) {
+    const base = this._activeNotes.get(ch);
+    if (base == null) return;
+    this.setParam('fmPitch', midiToFreq(base + bendSemitones));
+    this.setParam('fmIndex', 10 + timbre * 160);
+    this.setParam('fmLevel', 0.1 + pressure * 0.6);
+  }
+  noteOff(midi, ch = 2) { this._activeNotes.delete(ch); }
+}
+
+// =====================================================================
+// 5. FM6
+// =====================================================================
+class FM6Engine extends BaseEngine {
+  constructor(ctx, opts = {}) {
+    super(ctx, { ...opts, id: 'fm6', name: 'FM6 (DX7-style)' });
+    this.params = {
+      pitch: 220, modIndex: 3,
+      op1Level: 1.0, op1Ratio: 1.0, op2Level: 0.8, op2Ratio: 2.0,
+      op3Level: 0.6, op3Ratio: 3.0, op4Level: 0.4, op4Ratio: 4.0,
+      op5Level: 0.3, op5Ratio: 0.5, op6Level: 0.5, op6Ratio: 1.5,
+      masterLevel: 0.5
+    };
+    this._activeNotes = new Map();
+  }
+  _build() {
+    if (this._built) return; this._built = true;
+    const c = this.ctx;
+    const preMix = c.createGain();
+    const gate = c.createGain(); gate.gain.value = 0;
+    const masterOut = c.createGain(); masterOut.gain.value = this.params.masterLevel;
+
+    const ops = [];
+    for (let i = 0; i < 6; i++) {
+      const osc = c.createOscillator(); osc.type = 'sine';
+      osc.frequency.value = this.params.pitch * this.params[`op${i+1}Ratio`];
+      const gain = c.createGain();
+      gain.gain.value = i < 3 ? this.params[`op${i+1}Level`] : this.params[`op${i+1}Level`] * this.params.modIndex * 100;
+      osc.connect(gain);
+      ops.push({ osc, gain });
+    }
+    ops[5].gain.connect(ops[0].osc.frequency);
+    ops[4].gain.connect(ops[1].osc.frequency);
+    ops[3].gain.connect(ops[2].osc.frequency);
+    ops[0].gain.connect(preMix);
+    ops[1].gain.connect(preMix);
+    ops[2].gain.connect(preMix);
+    ops.forEach(o => o.osc.start());
+
+    preMix.connect(gate); gate.connect(masterOut); masterOut.connect(c.destination);
+    this._gate = gate; this._masterOut = masterOut;
+    this._nodes = { preMix, gate, masterOut, ops };
+  }
+  _applyParam(id, v) {
+    if (!this._nodes) return;
+    const t = this.ctx.currentTime, S = 0.03, n = this._nodes;
+    if (id === 'pitch') {
+      for (let i = 0; i < 6; i++) n.ops[i].osc.frequency.setTargetAtTime(v * this.params[`op${i+1}Ratio`], t, S);
+    } else if (/^op\dRatio$/.test(id)) {
+      const i = +id[2] - 1;
+      n.ops[i].osc.frequency.setTargetAtTime(this.params.pitch * v, t, S);
+    } else if (/^op\dLevel$/.test(id)) {
+      const i = +id[2] - 1;
+      n.ops[i].gain.gain.setTargetAtTime(i < 3 ? v : v * this.params.modIndex * 100, t, S);
+    } else if (id === 'modIndex') {
+      for (let i = 3; i < 6; i++) n.ops[i].gain.gain.setTargetAtTime(this.params[`op${i+1}Level`] * v * 100, t, S);
+    } else if (id === 'masterLevel') {
+      n.masterOut.gain.setTargetAtTime(v, t, S);
+    }
+  }
+  noteOn(midi, vel = 1, ch = 2) {
+    if (!this._started) this.start();
+    this._activeNotes.set(ch, midi);
+    this.setParam('pitch', midiToFreq(midi));
+  }
+  setMPE(ch, { bendSemitones = 0, timbre = 0.5, pressure = 0.8 } = {}) {
+    const base = this._activeNotes.get(ch);
+    if (base == null) return;
+    this.setParam('pitch', midiToFreq(base + bendSemitones));
+    this.setParam('modIndex', 0.5 + timbre * 8);
+    this.setParam('masterLevel', 0.15 + pressure * 0.65);
+  }
+  noteOff(midi, ch = 2) { this._activeNotes.delete(ch); }
+}
+
+// =====================================================================
+// 6. DRONE
+// =====================================================================
+class DroneEngine extends BaseEngine {
+  constructor(ctx, opts = {}) {
+    super(ctx, { ...opts, id: 'drone', name: 'Drone' });
+    this.params = {
+      basePitch: 55, cutoff: 400, resonance: 2,
+      detune: 0.5, level: 0.4, masterLevel: 0.5
+    };
+    this._activeNotes = new Map();
+  }
+  _build() {
+    if (this._built) return; this._built = true;
+    const c = this.ctx;
+    const preMix = c.createGain();
+    const gate = c.createGain(); gate.gain.value = 0;
+    const masterOut = c.createGain(); masterOut.gain.value = this.params.masterLevel;
+
+    const filter = c.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = this.params.cutoff;
+    filter.Q.value = this.params.resonance;
+
+    const ratios = [1, 2, 3, 4, 5];
+    const oscs = ratios.map((r, i) => {
+      const osc = c.createOscillator(); osc.type = 'sawtooth';
+      osc.frequency.value = this.params.basePitch * r;
+      osc.detune.value = (i % 2 === 0 ? 1 : -1) * this.params.detune * 100;
+      const gain = c.createGain();
+      gain.gain.value = (this.params.level / 5) * (1 / (i + 1)) * 2;
+      osc.connect(gain); gain.connect(filter);
+      osc.start();
+      return { osc, gain };
+    });
+
+    filter.connect(preMix); preMix.connect(gate); gate.connect(masterOut); masterOut.connect(c.destination);
+    this._gate = gate; this._masterOut = masterOut;
+    this._nodes = { preMix, gate, masterOut, filter, oscs, ratios };
+  }
+  _applyParam(id, v) {
+    if (!this._nodes) return;
+    const t = this.ctx.currentTime, S = 0.05, n = this._nodes;
+    switch (id) {
+      case 'basePitch': n.oscs.forEach((o, i) => o.osc.frequency.setTargetAtTime(v * n.ratios[i], t, S)); break;
+      case 'cutoff': n.filter.frequency.setTargetAtTime(v, t, S); break;
+      case 'resonance': n.filter.Q.setTargetAtTime(v, t, S); break;
+      case 'detune': n.oscs.forEach((o, i) => o.osc.detune.setTargetAtTime((i % 2 === 0 ? 1 : -1) * v * 100, t, S)); break;
+      case 'level': n.oscs.forEach((o, i) => o.gain.gain.setTargetAtTime((v / 5) * (1 / (i + 1)) * 2, t, S)); break;
+      case 'masterLevel': n.masterOut.gain.setTargetAtTime(v, t, S); break;
+    }
+  }
+  noteOn(midi, vel = 1, ch = 2) {
+    if (!this._started) this.start();
+    this._activeNotes.set(ch, midi);
+    this.setParam('basePitch', midiToFreq(midi) * 0.5);
+  }
+  setMPE(ch, { bendSemitones = 0, timbre = 0.5, pressure = 0.8 } = {}) {
+    const base = this._activeNotes.get(ch);
+    if (base == null) return;
+    this.setParam('basePitch', midiToFreq(base + bendSemitones) * 0.5);
+    this.setParam('cutoff', 150 + timbre * 2400);
+    this.setParam('level', 0.15 + pressure * 0.7);
+  }
+  noteOff(midi, ch = 2) { this._activeNotes.delete(ch); }
+}
+
+// =====================================================================
+// 7. AMBIENT
+// =====================================================================
+class AmbientEngine extends BaseEngine {
+  constructor(ctx, opts = {}) {
+    super(ctx, { ...opts, id: 'ambient', name: 'Ambient (Gen)' });
+    this.params = { density: 0.5, brightness: 0.6, space: 0.7, level: 0.3, masterLevel: 0.4 };
+    this._rng = mulberry32(opts.seed ?? 12345);
+    this._timer = null;
+    this._activeNotes = new Map();
+  }
+  _build() {
+    if (this._built) return; this._built = true;
+    const c = this.ctx;
+    const preMix = c.createGain();
+    const gate = c.createGain(); gate.gain.value = 0;
+    const masterOut = c.createGain(); masterOut.gain.value = this.params.masterLevel;
+
+    const convolver = c.createConvolver();
+    convolver.buffer = this._makeImpulse(3.0);
+    const wetGain = c.createGain(); wetGain.gain.value = this.params.space;
+
+    const padOsc = c.createOscillator(); padOsc.type = 'sine'; padOsc.frequency.value = 220;
+    const padGain = c.createGain(); padGain.gain.value = this.params.level;
+    const padLfo = c.createOscillator(); padLfo.type = 'sine'; padLfo.frequency.value = 0.1;
+    const padLfoGain = c.createGain(); padLfoGain.gain.value = 3;
+    padLfo.connect(padLfoGain); padLfoGain.connect(padOsc.detune);
+
+    padOsc.connect(padGain); padGain.connect(preMix);
+    padGain.connect(convolver); convolver.connect(wetGain); wetGain.connect(preMix);
+    padOsc.start(); padLfo.start();
+
+    preMix.connect(gate); gate.connect(masterOut); masterOut.connect(c.destination);
+    this._gate = gate; this._masterOut = masterOut;
+    this._nodes = { preMix, gate, masterOut, padOsc, padGain, padLfo, convolver, wetGain };
+  }
+  _makeImpulse(seconds) {
+    const rate = this.ctx.sampleRate, len = rate * seconds;
+    const buf = this.ctx.createBuffer(2, len, rate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = buf.getChannelData(ch);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+    }
+    return buf;
+  }
+  _applyParam(id, v) {
+    if (!this._nodes) return;
+    const t = this.ctx.currentTime, n = this._nodes;
+    switch (id) {
+      case 'space': n.wetGain.gain.setTargetAtTime(v, t, 0.1); break;
+      case 'level': n.padGain.gain.setTargetAtTime(v, t, 0.1); break;
+      case 'masterLevel': n.masterOut.gain.setTargetAtTime(v, t, 0.05); break;
+    }
+  }
+  _onStart() {
+    this._timer = setInterval(() => {
+      if (this._activeNotes.size > 0) return;
+      if (this._rng() < this.params.density * 0.5) {
+        const scale = [0, 2, 3, 5, 7, 10, 12];
+        const midi = 45 + scale[Math.floor(this._rng() * scale.length)];
+        this._nodes.padOsc.frequency.setTargetAtTime(midiToFreq(midi), this.ctx.currentTime, 0.5);
+      }
+    }, 2000);
+  }
+  _onStop() { if (this._timer) { clearInterval(this._timer); this._timer = null; } }
+  noteOn(midi, vel = 1, ch = 2) {
+    if (!this._started) this.start();
+    this._activeNotes.set(ch, midi);
+    this._nodes.padOsc.frequency.setTargetAtTime(midiToFreq(midi), this.ctx.currentTime, 0.04);
+  }
+  setMPE(ch, { bendSemitones = 0, timbre = 0.5, pressure = 0.8 } = {}) {
+    const base = this._activeNotes.get(ch);
+    if (base == null) return;
+    this._nodes.padOsc.frequency.setTargetAtTime(midiToFreq(base + bendSemitones), this.ctx.currentTime, 0.02);
+    this.setParam('space', 0.1 + timbre * 0.9);
+    this.setParam('level', 0.1 + pressure * 0.6);
+  }
+  noteOff(midi, ch = 2) { this._activeNotes.delete(ch); }
+}
+
+// =====================================================================
+// 8. MODULATION MATRIX & GENERATIVE BRAIN & MIXER
+// =====================================================================
+class ModulationMatrix {
+  constructor(engines) { this.engines = engines; this.routes = []; }
+  addRoute(source, destEngineId, destParam, amount) {
+    this.routes.push({ source, destEngineId, destParam, amount });
+  }
+  getAllParams() {
+    const out = [];
+    for (const e of this.engines)
+      for (const p of e.getParamList())
+        out.push({ engine: e.id, param: p, full: `${e.id}.${p}` });
+    return out;
+  }
+}
+
+class GenerativeBrain {
+  constructor(bus, opts = {}) {
+    this.bus = bus; this.rng = mulberry32(opts.seed ?? 42);
+    this.state = { mood: 'calm' }; this._timer = null; this._active = false;
+    this._interval = opts.interval ?? 3500;
+  }
+  start() { if (this._active) return; this._active = true; this._loop(); }
+  stop() { this._active = false; if (this._timer) { clearTimeout(this._timer); this._timer = null; } }
+  _loop() {
+    if (!this._active) return;
+    const delay = this._interval * (0.5 + this.rng() * 0.8);
+    this._timer = setTimeout(() => { this._emit(); this._loop(); }, delay);
+  }
+  _emit() {
+    const r = this.rng();
+    if (r < 0.4) {
+      const scale = this.state.mood === 'bright' ? [0,2,4,7,9] : [0,2,3,5,7,10];
+      const midi = 45 + scale[Math.floor(this.rng() * scale.length)];
+      this.bus.emit('brain:tune', { freq: midiToFreq(midi), midi });
+    } else if (r < 0.75) {
+      const ratios = [0.5, 1, 1.5, 2, 2.5, 3, 4];
+      this.bus.emit('brain:timbre', { ratio: ratios[Math.floor(this.rng() * ratios.length)], index: 10 + this.rng() * 80 });
+    } else {
+      this.bus.emit('brain:atmosphere', { cutoff: 200 + this.rng() * 1500 });
+    }
+  }
+}
+
+class AudioMixer {
+  constructor(ctx) {
+    this.ctx = ctx;
+    this.input = ctx.createGain(); this.input.gain.value = 1;
+    this.comp = ctx.createDynamicsCompressor();
+    this.comp.threshold.value = -12; this.comp.knee.value = 12;
+    this.comp.ratio.value = 6; this.comp.attack.value = 0.01; this.comp.release.value = 0.2;
+    this.master = ctx.createGain(); this.master.gain.value = 0.8;
+    this.input.connect(this.comp); this.comp.connect(this.master); this.master.connect(ctx.destination);
+  }
+  connectEngine(e) { e.connectTo(this.input); }
+  setMaster(v) { this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.03); }
+}
+
+// =====================================================================
+// 9. SCALES DATABASE (الطبوع العربية + المقامات العالمية)
+// =====================================================================
+const ROOTS = [
+  { name: 'C / دو (راست)', midi: 0 },
+  { name: 'C# / دو#', midi: 1 },
+  { name: 'D / ري (دوكاه)', midi: 2 },
+  { name: 'D# / ري#', midi: 3 },
+  { name: 'E / مي (بوسليك)', midi: 4 },
+  { name: 'F / فا (جهاركاه)', midi: 5 },
+  { name: 'F# / فا#', midi: 6 },
+  { name: 'G / صول (نوى)', midi: 7 },
+  { name: 'G# / صول#', midi: 8 },
+  { name: 'A / لا (حسيني)', midi: 9 },
+  { name: 'A# / لا#', midi: 10 },
+  { name: 'B / سي (ماهور)', midi: 11 }
+];
+
+const SCALES = {
+  // الطبوع والمقامات العربية (بأرباع التون)
+  rast:       { group: 'طبوع ومقامات عربية', name: 'رصد / راست (Rast)',       intervals: [0, 2, 3.5, 5, 7, 9, 10.5] },
+  bayati:     { group: 'طبوع ومقامات عربية', name: 'بياتي (Bayati)',           intervals: [0, 1.5, 3, 5, 7, 8, 10] },
+  hijaz:      { group: 'طبوع ومقامات عربية', name: 'حجاز (Hijaz)',             intervals: [0, 1, 4, 5, 7, 8, 10] },
+  sikah:      { group: 'طبوع ومقامات عربية', name: 'سيكاه (Sikah)',             intervals: [0, 1.5, 3.5, 5.5, 7, 8.5, 10.5] },
+  saba:       { group: 'طبوع ومقامات عربية', name: 'صبا (Saba)',               intervals: [0, 1.5, 3, 4, 7, 8, 10] },
+  nahawand:   { group: 'طبوع ومقامات عربية', name: 'نهوند (Nahawand)',         intervals: [0, 2, 3, 5, 7, 8, 11] },
+  ajam:       { group: 'طبوع ومقامات عربية', name: 'عجم (Ajam)',               intervals: [0, 2, 4, 5, 7, 9, 11] },
+  kurd:       { group: 'طبوع ومقامات عربية', name: 'كرد (Kurd)',               intervals: [0, 1, 3, 5, 7, 8, 10] },
+  iraq:       { group: 'طبوع ومقامات عربية', name: 'عراق (Iraq)',              intervals: [0, 1.5, 3.5, 5, 6.5, 8.5, 10.5] },
+  zidan:      { group: 'طبوع ومقامات عربية', name: 'زيدان / حجاز كار (Zidan)', intervals: [0, 1, 4, 5, 7, 8, 11] },
+  ramlmaya:   { group: 'طبوع ومقامات عربية', name: 'رمل الماية (Raml al-Maya)',intervals: [0, 1.5, 3, 5, 7, 9, 10] },
+  mazmoum:    { group: 'طبوع ومقامات عربية', name: 'مزموم (Mazmoum)',          intervals: [0, 2, 4, 5, 7, 9, 10.5] },
+  nikriz:     { group: 'طبوع ومقامات عربية', name: 'نكريز (Nikriz)',           intervals: [0, 2, 3, 6, 7, 9, 10] },
+
+  // مقامات وسلالم عالمية
+  major:      { group: 'مقامات وسلالم عالمية', name: 'Major (Ionian)',          intervals: [0, 2, 4, 5, 7, 9, 11] },
+  minor:      { group: 'مقامات وسلالم عالمية', name: 'Natural Minor (Aeolian)', intervals: [0, 2, 3, 5, 7, 8, 10] },
+  harm_minor: { group: 'مقامات وسلالم عالمية', name: 'Harmonic Minor',          intervals: [0, 2, 3, 5, 7, 8, 11] },
+  dorian:     { group: 'مقامات وسلالم عالمية', name: 'Dorian',                  intervals: [0, 2, 3, 5, 7, 9, 10] },
+  phrygian:   { group: 'مقامات وسلالم عالمية', name: 'Phrygian',                intervals: [0, 1, 3, 5, 7, 8, 10] },
+  lydian:     { group: 'مقامات وسلالم عالمية', name: 'Lydian',                  intervals: [0, 2, 4, 6, 7, 9, 11] },
+  mixolydian: { group: 'مقامات وسلالم عالمية', name: 'Mixolydian',              intervals: [0, 2, 4, 5, 7, 9, 10] },
+  pent_maj:   { group: 'مقامات وسلالم عالمية', name: 'Major Pentatonic',        intervals: [0, 2, 4, 7, 9] },
+  pent_min:   { group: 'مقامات وسلالم عالمية', name: 'Minor Pentatonic',        intervals: [0, 3, 5, 7, 10] },
+  blues:      { group: 'مقامات وسلالم عالمية', name: 'Blues',                   intervals: [0, 3, 5, 6, 7, 10] },
+  hirajoshi:  { group: 'مقامات وسلالم عالمية', name: 'Hirajoshi (ياباني)',      intervals: [0, 2, 3, 7, 8] },
+  wholetone:  { group: 'مقامات وسلالم عالمية', name: 'Whole Tone',              intervals: [0, 2, 4, 6, 8, 10] },
+  chromatic:  { group: 'مقامات وسلالم عالمية', name: 'Chromatic (12-TET)',      intervals: [0,1,2,3,4,5,6,7,8,9,10,11] }
+};
+
+const NOTE_NAMES_W = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const NOTE_NAMES_AR = ['دو','دو#','ري','ري#','مي','فا','فا#','صول','صول#','لا','لا#','سي'];
+
+function formatMicroNote(midiFloat) {
+  const oct = Math.floor(midiFloat / 12) - 1;
+  const semi = ((midiFloat % 12) + 12) % 12;
+  const baseIdx = Math.floor(semi);
+  const frac = semi - baseIdx;
+  if (Math.abs(frac - 0.5) < 0.05) {
+    const nextIdx = (baseIdx + 1) % 12;
+    return {
+      w: `${NOTE_NAMES_W[nextIdx]}½♭${oct}`,
+      ar: `${NOTE_NAMES_AR[nextIdx]} نص بيمول`,
+      isQuarter: true
+    };
+  }
+  return { w: `${NOTE_NAMES_W[baseIdx]}${oct}`, ar: NOTE_NAMES_AR[baseIdx], isQuarter: false };
+}
+
+// =====================================================================
+// 10. BANDLAB MPE PADS CONTROLLER
+// =====================================================================
+class MPEPadsController {
+  constructor(app) {
+    this.app = app;
+    this.scaleKey = 'rast';
+    this.rootOffset = 0;
+    this.baseOctave = 3;
+    this.targetId = 'mpepoly';
+    this.bendRange = 12;
+    this.hold = false;
+
+    this.activePointers = new Map(); // pointerId -> { ch, padEl, midi, rect, startX }
+    this.heldPads = new Map();       // padIndex -> { ch, midi, padEl }
+    this.channelPool = Array.from({ length: 14 }, (_, i) => i + 2); // Ch 2..15 (MPE)
+    this.usedChannels = new Set();
+
+    this._initControls();
+    this._initMIDI();
+    this.renderPads();
+  }
+
+  _allocChannel() {
+    for (const ch of this.channelPool) {
+      if (!this.usedChannels.has(ch)) { this.usedChannels.add(ch); return ch; }
+    }
+    const ch = this.channelPool.shift();
+    this.channelPool.push(ch);
+    return ch;
+  }
+
+  _freeChannel(ch) { this.usedChannels.delete(ch); }
+
+  _getTargetEngine() {
+    this.app.ensureReady();
+    return this.app.engines[this.targetId];
+  }
+
+  _initControls() {
+    const selScale = document.getElementById('sel_scale');
+    const groups = {};
+    for (const [key, sc] of Object.entries(SCALES)) {
+      if (!groups[sc.group]) {
+        const og = document.createElement('optgroup');
+        og.label = sc.group;
+        groups[sc.group] = og;
+        selScale.appendChild(og);
+      }
+      const opt = document.createElement('option');
+      opt.value = key; opt.textContent = sc.name;
+      if (key === this.scaleKey) opt.selected = true;
+      groups[sc.group].appendChild(opt);
+    }
+    selScale.addEventListener('change', () => { this.panic(); this.scaleKey = selScale.value; this.renderPads(); });
+
+    const selRoot = document.getElementById('sel_root');
+    ROOTS.forEach(r => {
+      const opt = document.createElement('option');
+      opt.value = r.midi; opt.textContent = r.name;
+      selRoot.appendChild(opt);
+    });
+    selRoot.addEventListener('change', () => { this.panic(); this.rootOffset = +selRoot.value; this.renderPads(); });
+
+    const selOct = document.getElementById('sel_oct');
+    selOct.addEventListener('change', () => { this.panic(); this.baseOctave = +selOct.value; this.renderPads(); });
+
+    const selTarget = document.getElementById('sel_target');
+    selTarget.addEventListener('change', () => { this.panic(); this.targetId = selTarget.value; });
+
+    const selBend = document.getElementById('sel_bend');
+    selBend.addEventListener('change', () => { this.bendRange = +selBend.value; });
+
+    const btnHold = document.getElementById('btn_hold');
+    btnHold.addEventListener('click', () => {
+      this.hold = !this.hold;
+      btnHold.classList.toggle('active-toggle', this.hold);
+      if (!this.hold) this.panic();
+    });
+
+    document.getElementById('btn_panic').addEventListener('click', () => this.panic());
+  }
+
+  renderPads() {
+    const grid = document.getElementById('padsGrid');
+    grid.innerHTML = '';
+    const scale = SCALES[this.scaleKey];
+    const startMidi = (this.baseOctave + 1) * 12 + this.rootOffset;
+
+    // توليد أوكتافين كاملين + نغمة قرار الأوكتاف الثالث (إن لم يكن كروماتيك)
+    const notes = [];
+    for (let oct = 0; oct < 2; oct++) {
+      scale.intervals.forEach((iv, deg) => {
+        notes.push({ midi: startMidi + oct * 12 + iv, oct, deg, iv });
+      });
+    }
+    if (scale.intervals.length < 12) {
+      notes.push({ midi: startMidi + 24, oct: 2, deg: 0, iv: 0 });
+    }
+
+    notes.forEach((n, idx) => {
+      const info = formatMicroNote(n.midi);
+      const pad = document.createElement('div');
+      pad.className = 'pad'
+        + (n.deg === 0 ? ' root' : '')
+        + (info.isQuarter ? ' quarter' : '')
+        + (n.oct >= 1 ? ' oct2' : '');
+      pad.dataset.idx = idx;
+      pad.dataset.midi = n.midi;
+
+      pad.innerHTML = `
+        <div class="pad-y-bar"></div>
+        <div class="pad-xy-dot"></div>
+        <div class="pad-top">
+          <span>#${idx + 1}</span>
+          <span class="pad-badge">${n.deg === 0 ? 'أساس' : info.isQuarter ? '¼ تون' : 'O' + (n.oct + 1)}</span>
+        </div>
+        <div class="pad-note">${info.w}</div>
+        <div class="pad-sub">${info.ar}</div>
+      `;
+
+      pad.addEventListener('pointerdown', (e) => this._onPointerDown(e, pad, idx, n.midi));
+      pad.addEventListener('pointermove', (e) => this._onPointerMove(e));
+      pad.addEventListener('pointerup', (e) => this._onPointerUp(e));
+      pad.addEventListener('pointercancel', (e) => this._onPointerUp(e));
+      grid.appendChild(pad);
+    });
+  }
+
+  _calcMPE(e, state) {
+    const r = state.rect;
+    // X: انحراف أفقي نسبةً لنقطة اللمس الأولى
+    const dx = Math.max(-1, Math.min(1, (e.clientX - state.startX) / (r.width * 0.9)));
+    const bendSemitones = dx * this.bendRange;
+    // Y: من الأسفل (0) إلى الأعلى (1)
+    const timbre = Math.max(0, Math.min(1, 1 - (e.clientY - r.top) / r.height));
+    // Z: الضغط الفعلي إذا توفر، أو تقريبي عبر Y
+    const pressure = (e.pressure && e.pressure > 0 && e.pointerType !== 'mouse')
+      ? Math.max(0.1, Math.min(1, e.pressure))
+      : Math.max(0.2, Math.min(1, 0.35 + timbre * 0.65));
+    return { bendSemitones, timbre, pressure, normX: (e.clientX - r.left) / r.width };
+  }
+
+  _updatePadVisual(pad, normX, timbre) {
+    const bar = pad.querySelector('.pad-y-bar');
+    const dot = pad.querySelector('.pad-xy-dot');
+    if (bar) bar.style.height = `${Math.round(timbre * 100)}%`;
+    if (dot) {
+      dot.style.left = `${Math.max(8, Math.min(92, normX * 100))}%`;
+      dot.style.top = `${Math.max(8, Math.min(92, (1 - timbre) * 100))}%`;
+    }
+  }
+
+  _updateMonitor(ch, mpe) {
+    document.getElementById('mpe_voices').textContent = this.activePointers.size + this.heldPads.size;
+    document.getElementById('mpe_ch').textContent = ch ?? '-';
+    if (mpe) {
+      document.getElementById('mpe_x').textContent = `${mpe.bendSemitones >= 0 ? '+' : ''}${mpe.bendSemitones.toFixed(2)} st`;
+      document.getElementById('mpe_y').textContent = Math.round(mpe.timbre * 127);
+      document.getElementById('mpe_z').textContent = Math.round(mpe.pressure * 127);
+    }
+  }
+
+  _onPointerDown(e, pad, idx, midi) {
+    e.preventDefault();
+    pad.setPointerCapture(e.pointerId);
+    const engine = this._getTargetEngine();
+
+    // وضع Hold: النقر يوقف المربع إذا كان مثبتاً
+    if (this.hold && this.heldPads.has(idx)) {
+      const h = this.heldPads.get(idx);
+      engine.noteOff(h.midi, h.ch);
+      this._freeChannel(h.ch);
+      pad.classList.remove('active');
+      this._updatePadVisual(pad, 0.5, 0);
+      this.heldPads.delete(idx);
+      this._updateMonitor('-', null);
+      return;
+    }
+
+    const ch = this._allocChannel();
+    const rect = pad.getBoundingClientRect();
+    const state = { ch, pad, idx, midi, rect, startX: e.clientX };
+    this.activePointers.set(e.pointerId, state);
+
+    const mpe = this._calcMPE(e, state);
+    pad.classList.add('active');
+    this._updatePadVisual(pad, mpe.normX, mpe.timbre);
+
+    engine.noteOn(midi, mpe.pressure, ch);
+    engine.setMPE(ch, mpe);
+    this._updateMonitor(ch, mpe);
+  }
+
+  _onPointerMove(e) {
+    const state = this.activePointers.get(e.pointerId);
+    if (!state) return;
+    const mpe = this._calcMPE(e, state);
+    this._updatePadVisual(state.pad, mpe.normX, mpe.timbre);
+    this._getTargetEngine().setMPE(state.ch, mpe);
+    this._updateMonitor(state.ch, mpe);
+  }
+
+  _onPointerUp(e) {
+    const state = this.activePointers.get(e.pointerId);
+    if (!state) return;
+    this.activePointers.delete(e.pointerId);
+
+    if (this.hold) {
+      this.heldPads.set(state.idx, { ch: state.ch, midi: state.midi, pad: state.pad });
+      this._updateMonitor(state.ch, null);
+      return;
+    }
+
+    this._getTargetEngine().noteOff(state.midi, state.ch);
+    this._freeChannel(state.ch);
+    state.pad.classList.remove('active');
+    this._updatePadVisual(state.pad, 0.5, 0);
+    this._updateMonitor('-', null);
+  }
+
+  panic() {
+    const engine = this.app._ready ? this.app.engines[this.targetId] : null;
+    for (const s of this.activePointers.values()) {
+      engine?.noteOff(s.midi, s.ch);
+      this._freeChannel(s.ch);
+      s.pad.classList.remove('active');
+      this._updatePadVisual(s.pad, 0.5, 0);
+    }
+    this.activePointers.clear();
+    for (const h of this.heldPads.values()) {
+      engine?.noteOff(h.midi, h.ch);
+      this._freeChannel(h.ch);
+      h.pad.classList.remove('active');
+      this._updatePadVisual(h.pad, 0.5, 0);
+    }
+    this.heldPads.clear();
+    this._updateMonitor('-', null);
+  }
+
+  // دعم وحدات تحكم Web MIDI MPE الخارجية
+  _initMIDI() {
+    if (!navigator.requestMIDIAccess) {
+      document.getElementById('mpe_midi').textContent = 'غير مدعوم بالمتصفح';
+      return;
+    }
+    navigator.requestMIDIAccess().then((access) => {
+      const chState = Array.from({ length: 16 }, () => ({ bendSemitones: 0, timbre: 0.5, pressure: 0.8 }));
+      const bindInputs = () => {
+        const count = access.inputs.size;
+        document.getElementById('mpe_midi').textContent = count > 0 ? `متصل (${count})` : 'لا يوجد جهاز';
+        access.inputs.forEach(input => {
+          input.onmidimessage = (msg) => {
+            const [st, d1, d2] = msg.data;
+            const type = st & 0xF0;
+            const ch = (st & 0x0F) + 1;
+            const engine = this._getTargetEngine();
+            if (type === 0x90 && d2 > 0) {
+              chState[ch].pressure = d2 / 127;
+              engine.noteOn(d1, d2 / 127, ch);
+              engine.setMPE(ch, chState[ch]);
+            } else if (type === 0x80 || (type === 0x90 && d2 === 0)) {
+              engine.noteOff(d1, ch);
+            } else if (type === 0xE0) {
+              const val = ((d2 << 7) | d1) - 8192;
+              chState[ch].bendSemitones = (val / 8192) * this.bendRange;
+              engine.setMPE(ch, chState[ch]);
+            } else if (type === 0xB0 && d1 === 74) {
+              chState[ch].timbre = d2 / 127;
+              engine.setMPE(ch, chState[ch]);
+            } else if (type === 0xD0) {
+              chState[ch].pressure = d1 / 127;
+              engine.setMPE(ch, chState[ch]);
+            }
+          };
+        });
+      };
+      bindInputs();
+      access.onstatechange = bindInputs;
+    }).catch(() => {
+      document.getElementById('mpe_midi').textContent = 'مرفوض';
+    });
+  }
+}
+
+// =====================================================================
+// 11. AURA-MULTI APP
+// =====================================================================
+class AuraMulti {
+  constructor() {
+    this.ctx = null;
+    this.bus = new EventBus();
+    this.mixer = null;
+    this.engines = {};
+    this.brain = null;
+    this.matrix = null;
+    this._ready = false;
+
+    const unlock = () => this.ensureReady();
+    window.addEventListener('pointerdown', unlock, { once: true });
+  }
+
+  ensureReady() {
+    if (!this._ready) this._init();
+    if (this.ctx.state === 'suspended') this.ctx.resume();
+  }
+
+  _init() {
+    if (this._ready) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    this.ctx = new AC();
+    this.mixer = new AudioMixer(this.ctx);
+
+    this.engines = {
+      mpepoly: new MPEPolyEngine(this.ctx),
+      aurafm:  new AuraFMEngine(this.ctx),
+      fm6:     new FM6Engine(this.ctx),
+      drone:   new DroneEngine(this.ctx),
+      ambient: new AmbientEngine(this.ctx)
+    };
+
+    Object.values(this.engines).forEach(e => {
+      e.disconnectOutput();
+      this.mixer.connectEngine(e);
+    });
+
+    this.brain = new GenerativeBrain(this.bus, { seed: 42, interval: 3500 });
+    this.matrix = new ModulationMatrix(Object.values(this.engines));
+
+    this.bus.on('brain:tune', (e) => {
+      this.engines.aurafm.setParam('fmPitch', e.freq);
+      this.engines.fm6.setParam('pitch', e.freq);
+    });
+    this.bus.on('brain:timbre', (e) => {
+      this.engines.aurafm.setParam('fmRatio', e.ratio);
+      this.engines.aurafm.setParam('fmIndex', e.index);
+    });
+    this.bus.on('brain:atmosphere', (e) => {
+      this.engines.drone.setParam('cutoff', e.cutoff);
+    });
+
+    this._ready = true;
+    window.AuraMulti = this;
+    window.dispatchEvent(new CustomEvent('aura:ready'));
+  }
+
+  startAll() {
+    this.ensureReady();
+    Object.values(this.engines).forEach(e => e.start());
+    this.brain.start();
+  }
+  stopAll() {
+    Object.values(this.engines).forEach(e => e.stop());
+    this.brain.stop();
+  }
+  setMaster(v) { this.mixer?.setMaster(v); }
+}
+
+// =====================================================================
+// 12. UI BUILDER
+// =====================================================================
+function buildUI(app) {
+  const grid = document.getElementById('enginesGrid');
+  if (grid.children.length > 0) return;
+
+  for (const [id, engine] of Object.entries(app.engines)) {
+    const panel = document.createElement('div');
+    panel.className = 'panel';
+    panel.innerHTML = `
+      <h2><span>${engine.name}</span>
+        <button data-engine="${id}" class="engine-btn">▶</button></h2>
+      <div data-params="${id}"></div>
+    `;
+    grid.appendChild(panel);
+
+    const paramsHost = panel.querySelector(`[data-params="${id}"]`);
+    for (const [p, val] of Object.entries(engine.params)) {
+      const row = document.createElement('div');
+      row.className = 'row';
+      const label = document.createElement('label'); label.textContent = p;
+      const out = document.createElement('output'); out.textContent = (+val).toFixed(2);
+      const slider = document.createElement('input');
+      slider.type = 'range';
+      const range = getRange(p);
+      slider.min = range.min; slider.max = range.max;
+      slider.step = range.step; slider.value = val;
+      slider.addEventListener('input', () => {
+        const v = +slider.value;
+        engine.setParam(p, v);
+        out.textContent = v.toFixed(2);
+      });
+      row.append(label, out);
+      paramsHost.append(row, slider);
+    }
+
+    const btn = panel.querySelector('.engine-btn');
+    btn.addEventListener('click', () => {
+      if (engine._started) { engine.stop(); btn.textContent = '▶'; btn.classList.remove('stop'); }
+      else { engine.start(); btn.textContent = '⏹'; btn.classList.add('stop'); }
+    });
+  }
+
+  const masterSlider = document.getElementById('in_master');
+  const masterOut = document.getElementById('out_master');
+  masterSlider.addEventListener('input', () => {
+    const v = +masterSlider.value;
+    app.setMaster(v);
+    masterOut.textContent = v.toFixed(2);
+  });
+
+  const brainBtn = document.getElementById('btn_brain');
+  brainBtn.addEventListener('click', () => {
+    if (app.brain._active) {
+      app.brain.stop(); brainBtn.textContent = '▶ تشغيل'; brainBtn.classList.remove('stop');
+    } else {
+      app.brain.start(); brainBtn.textContent = '⏹ إيقاف'; brainBtn.classList.add('stop');
+    }
+  });
+
+  document.getElementById('status').textContent = 'جاهز — اعزف على المربعات أو شغّل أي محرك.';
+}
+
+function getRange(param) {
+  if (/pitch|Pitch|cutoff|Cutoff/i.test(param))
+    return { min: 20, max: param.includes('Pitch') ? 880 : 4000, step: 1 };
+  if (/ratio|Ratio/i.test(param)) return { min: 0.25, max: 6, step: 0.05 };
+  if (/index/i.test(param)) return { min: 0, max: 200, step: 1 };
+  if (/attack|release/i.test(param)) return { min: 0.005, max: 2, step: 0.005 };
+  if (/level|Level|density|brightness|space/i.test(param)) return { min: 0, max: 1, step: 0.01 };
+  if (/resonance/i.test(param)) return { min: 0.1, max: 10, step: 0.1 };
+  return { min: 0, max: 1, step: 0.01 };
+}
+
+// =====================================================================
+// 13. BOOT
+// =====================================================================
+const app = new AuraMulti();
+window.addEventListener('aura:ready', () => buildUI(window.AuraMulti));
+new MPEPadsController(app);
+</script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Scars Synth</string>
+    <string name="brand_subtitle">BADLAB SCARS ENGINE</string>
+    <string name="tab_keys">Keys</string>
+    <string name="tab_synth">Synth</string>
+    <string name="tab_pads">Pads</string>
+    <string name="tab_seq">Seq</string>
+    <string name="cd_app_hero">Weathered vintage grand piano hammers inside a dark analog studio</string>
+    <string name="cd_oscilloscope">Live audio output waveform oscilloscope</string>
+    <string name="cd_xy_pad">Expressive XY modulation pad controlling filter cutoff and scar grit</string>
+    <string name="cd_octave_down">Octave down</string>
+    <string name="cd_octave_up">Octave up</string>
+    <string name="cd_hold_toggle">Toggle sustain hold latch</string>
+    <string name="cd_save_patch">Save custom patch</string>
+    <string name="cd_reset_patch">Reset patch to defaults</string>
+    <string name="cd_delete_patch">Delete custom patch</string>
+    <string name="cd_record_sample">Record live audio from microphone to selected pad</string>
+    <string name="cd_stop_record">Stop recording sample</string>
+    <string name="cd_import_sample">Import audio file to selected pad</string>
+    <string name="cd_reverse_sample">Toggle reverse playback</string>
+    <string name="cd_loop_sample">Toggle loop playback</string>
+    <string name="cd_play_seq">Play or stop step sequencer</string>
+    <string name="cd_clear_seq">Clear sequencer pattern</string>
+    <string name="cd_randomize_seq">Generate atmospheric pattern</string>
+</resources>
