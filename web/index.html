@@ -114,6 +114,21 @@
     .keyboard-top strong { font-size: 11px; letter-spacing: .09em; }
     .keyboard-top span { color: var(--muted); font: 10px ui-monospace, monospace; }
     .octave { margin-left: auto; display: flex; gap: 6px; align-items: center; color: var(--muted); font: 10px ui-monospace, monospace; }
+    .surface-mode { display: flex; align-items: center; gap: 9px; margin: 0 0 10px; }
+    .surface-switch { display: flex; gap: 5px; padding: 4px; border-radius: 11px; background: #0c0f14; border: 1px solid var(--line); }
+    .surface-switch .chip { padding: 8px 11px; border-color: transparent; background: transparent; }
+    .surface-switch .chip.active { color: var(--amber); border-color: #5d472d; background: #302719; }
+    .surface-hint { color: var(--muted); font: 9px ui-monospace, monospace; }
+    .mpe-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; user-select: none; touch-action: none; }
+    .mpe-key {
+      aspect-ratio: 1 / .94; display: grid; place-items: center; min-width: 0; padding: 4px;
+      border: 1px solid #353b43; border-radius: 9px; background: #22262b;
+      color: #96a2b1; font-size: clamp(13px, 2vw, 19px); font-weight: 500;
+      cursor: pointer; touch-action: none; transition: background .08s, color .08s, border-color .08s;
+    }
+    .mpe-key.root { color: #d3e4fb; background: #d6d5da; border-color: #e8e6ed; }
+    .mpe-key.pressed { color: #18130b; background: var(--amber); border-color: #ffcf78; box-shadow: 0 0 18px #e8ad5066; }
+    .piano[hidden], .mpe-grid[hidden] { display: none; }
     .piano { position: relative; height: 210px; display: flex; border-radius: 7px; overflow: hidden; user-select: none; touch-action: none; background: #080a0d; }
     .white-key {
       position: relative; flex: 1; border: 1px solid #555c66; border-top: 0; border-radius: 0 0 6px 6px;
@@ -237,10 +252,18 @@
       <div class="key-layout">
         <div class="deck keyboard-wrap">
           <div class="keyboard-top">
-            <strong>PLAY SURFACE</strong><span id="maqamName">RAST · مقام راست</span>
+              <strong>PLAY SURFACE</strong><span id="maqamName">RAST · مقام راست</span>
             <div class="octave"><button class="button small" id="octaveDown" aria-label="Lower octave">−</button><span id="octaveLabel">C3–C5</span><button class="button small" id="octaveUp" aria-label="Raise octave">+</button></div>
           </div>
-          <div class="piano" id="piano" aria-label="Playable piano keyboard"></div>
+            <div class="surface-mode">
+              <div class="surface-switch" aria-label="Play surface">
+                <button class="chip active" data-surface="grid">MPE GRID</button>
+                <button class="chip" data-surface="piano">PIANO</button>
+              </div>
+              <span class="surface-hint" id="surfaceHint">24 TOUCH NOTES · ROOTS HIGHLIGHTED</span>
+            </div>
+            <div class="mpe-grid" id="mpeGrid" aria-label="24-note MPE touch grid"></div>
+            <div class="piano" id="piano" aria-label="Playable piano keyboard" hidden></div>
           <div class="keyboard-foot"><span>TOUCH / CLICK TO PLAY</span><span>KEYBOARD: A W S E D F T G Y H U J K</span></div>
         </div>
         <div class="side-stack">
@@ -365,7 +388,7 @@
       };
       const noteNames = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
       const state = {
-        patch: { ...patchDefs[0] }, patchIndex: 0, root: 9, scale: "rast", octave: 3,
+        patch: { ...patchDefs[0] }, patchIndex: 0, root: 0, scale: "rast", octave: 3, surface: "grid",
         activeNotes: new Map(), pads: Array(8).fill(null), selectedPad: 0, fx: new Set(),
         customPatches: [], slots: { A: null, B: null }, slot: "A", step: 0, timer: null, bpm: 86,
         patterns: padDefs.map((_, row) => Array.from({ length: 16 }, (_, step) => {
@@ -377,6 +400,7 @@
       let currentStepEl = null;
       const midiFreq = midi => 440 * Math.pow(2, (midi - 69) / 12);
       const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
+      const noteLabel = midi => `${noteNames[((midi % 12) + 12) % 12]}${Math.floor(midi / 12) - 1}`;
 
       function setupAudio() {
         if (audio) { audio.ctx.resume(); return audio; }
@@ -460,8 +484,7 @@
       function allOff() { [...state.activeNotes.keys()].forEach(noteOff); }
       function updateReadout(midi) {
         if (midi == null) return;
-        const n = Math.round(midi), name = noteNames[((n % 12) + 12) % 12] + (Math.floor(n / 12) - 1);
-        $("#patchTagline").textContent = `${name} · ${Math.round(midiFreq(midi))} HZ`;
+        $("#patchTagline").textContent = `${noteLabel(Math.round(midi))} · ${Math.round(midiFreq(midi))} HZ`;
       }
       function tuneMidi(midi) {
         if (state.scale === "chromatic") return midi;
@@ -545,6 +568,44 @@
           key.dataset.midi = 48 + (state.octave - 3) * 12 + semi; bindKey(key); piano.append(key);
         });
         $("#octaveLabel").textContent = `C${state.octave}–C${state.octave + 2}`;
+      }
+      function renderMpeGrid() {
+        const notes = [
+          [83, "B5"], [84, "C6"], [86, "D6"], [88, "E6"],
+          [76, "E5"], [77, "F5"], [79, "G5"], [81, "A5"],
+          [69, "A4"], [71, "B4"], [72, "C5"], [74, "D5"],
+          [62, "D4"], [64, "E4"], [65, "F4"], [67, "G4"],
+          [55, "G3"], [57, "A3"], [59, "B3"], [60, "C4"],
+          [48, "C3"], [50, "D3"], [52, "E3"], [53, "F3"]
+        ];
+        const transpose = (state.octave - 3) * 12;
+        $("#mpeGrid").innerHTML = notes.map(([baseMidi, baseName]) => {
+          const midi = baseMidi + transpose;
+          const pitch = ((midi % 12) + 12) % 12;
+          const label = noteLabel(midi);
+          return `<button class="mpe-key ${pitch === state.root ? "root" : ""}" data-midi="${midi}" aria-label="Play ${label}">${label}</button>`;
+        }).join("");
+        $("#octaveLabel").textContent = `${noteLabel(48 + transpose)}–${noteLabel(88 + transpose)}`;
+        $$(".mpe-key").forEach(key => {
+          const midi = Number(key.dataset.midi);
+          key.addEventListener("pointerdown", event => {
+            event.preventDefault(); key.setPointerCapture(event.pointerId); key.classList.add("pressed");
+            noteOn(midi, event.pressure || .78);
+          });
+          const release = () => { key.classList.remove("pressed"); noteOff(midi); };
+          key.addEventListener("pointerup", release); key.addEventListener("pointercancel", release); key.addEventListener("lostpointercapture", release);
+        });
+      }
+      function setSurface(surface) {
+        state.surface = surface;
+        const isGrid = surface === "grid";
+        $("#mpeGrid").hidden = !isGrid;
+        $("#piano").hidden = isGrid;
+        $("#octaveLabel").textContent = isGrid
+          ? `${noteLabel(48 + (state.octave - 3) * 12)}–${noteLabel(88 + (state.octave - 3) * 12)}`
+          : `C${state.octave}–C${state.octave + 2}`;
+        $("#surfaceHint").textContent = isGrid ? "24 TOUCH NOTES · ROOTS HIGHLIGHTED" : "TOUCH / CLICK OR USE A W S D F T G Y H J K";
+        $$("[data-surface]").forEach(button => button.classList.toggle("active", button.dataset.surface === surface));
       }
       function bindKey(key) {
         const midi = Number(key.dataset.midi);
@@ -663,10 +724,11 @@
         $("#patches").addEventListener("click", e => { const button = e.target.closest("[data-patch]"); if (button) selectPatch(button.dataset.patch); });
         $("#synthPatchSelect").addEventListener("change", e => selectPatch(e.target.value));
         $$("[data-param]").forEach(input => { input.addEventListener("input", () => updateControl(input)); updateControl(input); });
-        $("#octaveDown").addEventListener("click", () => { state.octave = clamp(state.octave - 1, 1, 6); renderKeyboard(); });
-        $("#octaveUp").addEventListener("click", () => { state.octave = clamp(state.octave + 1, 1, 6); renderKeyboard(); });
-        $("#maqamSelect").addEventListener("change", e => { state.scale = e.target.value; $("#maqamName").textContent = scales[state.scale].label; });
-        $("#rootSelect").addEventListener("change", e => { state.root = Number(e.target.value); });
+        $("#octaveUp").addEventListener("click", () => { state.octave = clamp(state.octave + 1, 1, 6); renderKeyboard(); renderMpeGrid(); });
+        $("#octaveDown").addEventListener("click", () => { state.octave = clamp(state.octave - 1, 1, 6); renderKeyboard(); renderMpeGrid(); });
+        $("#maqamSelect").addEventListener("change", e => { state.scale = e.target.value; $("#maqamName").textContent = scales[state.scale].label; renderMpeGrid(); });
+        $("#rootSelect").addEventListener("change", e => { state.root = Number(e.target.value); renderMpeGrid(); });
+        $$("[data-surface]").forEach(button => button.addEventListener("click", () => setSurface(button.dataset.surface)));
         $("#panicButton").addEventListener("click", allOff);
         $$(".fx").forEach(button => button.addEventListener("click", () => {
           const fx = button.dataset.fx; state.fx.has(fx) ? state.fx.delete(fx) : state.fx.add(fx);
@@ -711,7 +773,7 @@
         const saved = JSON.parse(localStorage.getItem("scarsSynthPatches") || "[]");
         if (Array.isArray(saved)) state.customPatches = saved.slice(0, 12);
       } catch (_) { state.customPatches = []; }
-      populateRoots(); renderKeyboard(); renderPatches(); renderPads(); renderSequence(); wireEvents();
+      populateRoots(); renderKeyboard(); renderMpeGrid(); renderPatches(); renderPads(); renderSequence(); wireEvents();
     })();
   </script>
 </body>
