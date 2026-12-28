@@ -128,6 +128,9 @@ class ScarsAudioEngine {
 
     private var smoothCutoff = FactoryPatches.badlabScars.filterCutoff
     private var smoothGain = FactoryPatches.badlabScars.masterGain
+    private val panicFadeTotalSamples = (SAMPLE_RATE * 0.045f).toInt().coerceAtLeast(128)
+    @Volatile
+    private var panicFadeRemaining = 0
     private val noiseRng = Random(1337)
     private var tapeNoiseLp = 0f
     private var voiceAgeCounter = 0L
@@ -179,17 +182,6 @@ class ScarsAudioEngine {
 
     fun panic() {
         panicRequested = true
-        synchronized(voiceLock) {
-            for (v in synthVoices) {
-                v.panicRelease()
-            }
-            for (sf in sf2Voices) {
-                sf.panicRelease()
-            }
-            for (sv in samplerVoices) {
-                sv.stop()
-            }
-        }
     }
 
     fun start() {
@@ -248,9 +240,11 @@ class ScarsAudioEngine {
 
                 if (panicRequested) {
                     panicRequested = false
-                    spaceProcessor.reset()
-                    tapeNoiseLp = 0f
-                    smoothGain = 0f
+                    panicFadeRemaining = panicFadeTotalSamples
+                    synchronized(voiceLock) {
+                        for (v in synthVoices) v.panicRelease()
+                        for (sf in sf2Voices) sf.panicRelease()
+                    }
                 }
 
                 val patch = patchRef.get()
@@ -470,8 +464,19 @@ class ScarsAudioEngine {
                                 outPair = fxOut
                             )
 
-                            val outL = clampFinite(fxOut[0] * smoothGain, -1f, 1f)
-                            val outR = clampFinite(fxOut[1] * smoothGain, -1f, 1f)
+                            var panicMul = 1f
+                            if (panicFadeRemaining > 0) {
+                                panicFadeRemaining--
+                                panicMul = panicFadeRemaining.toFloat() / panicFadeTotalSamples.toFloat()
+                                if (panicFadeRemaining == 0) {
+                                    spaceProcessor.reset()
+                                    tapeNoiseLp = 0f
+                                    smoothGain = 0f
+                                    for (sv in samplerVoices) sv.stop()
+                                }
+                            }
+                            val outL = clampFinite(fxOut[0] * smoothGain * panicMul, -1f, 1f)
+                            val outR = clampFinite(fxOut[1] * smoothGain * panicMul, -1f, 1f)
 
                             pcmShort[frame * 2] = (outL * 32767f).toInt().toShort()
                             pcmShort[frame * 2 + 1] = (outR * 32767f).toInt().toShort()

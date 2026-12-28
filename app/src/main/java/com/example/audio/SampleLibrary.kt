@@ -356,6 +356,7 @@ object SampleLibrary {
                     collected[i0] + (collected[i1] - collected[i0]) * frac
                 }
             }
+            applyEdgeFadeInPlace(resampled, SAMPLE_RATE)
             SampleBuffer(resampled, SAMPLE_RATE)
         } catch (_: Exception) {
             null
@@ -364,5 +365,41 @@ object SampleLibrary {
             try { codec?.release() } catch (_: Exception) {}
             try { extractor.release() } catch (_: Exception) {}
         }
+    }
+
+    /**
+     * Applies a short half-cosine fade-in/out (default 2 ms) so loaded samples never pop or click.
+     */
+    fun applyEdgeFadeInPlace(samples: FloatArray, sampleRate: Int = SAMPLE_RATE, fadeMs: Float = 2f) {
+        if (samples.size < 4) return
+        val maxFade = samples.size / 4
+        val fadeLen = ((sampleRate * fadeMs) / 1000f).toInt().coerceIn(1, maxFade)
+        val invFade = (PI / fadeLen).toFloat()
+        for (i in 0 until fadeLen) {
+            val g = 0.5f * (1f - kotlin.math.cos(i * invFade))
+            samples[i] *= g
+            samples[samples.size - 1 - i] *= g
+        }
+    }
+
+    /**
+     * Finds the nearest ascending zero-crossing around [targetIndex] within [windowSamples]
+     * (at most ~25 ms) for click-free sample slicing and looping.
+     */
+    fun findAscendingZeroCrossing(
+        samples: FloatArray,
+        targetIndex: Int,
+        windowSamples: Int = (SAMPLE_RATE * 0.025f).toInt()
+    ): Int {
+        if (samples.size < 3) return targetIndex.coerceIn(0, samples.lastIndex.coerceAtLeast(0))
+        val clamped = targetIndex.coerceIn(1, samples.size - 2)
+        val maxSearch = windowSamples.coerceIn(1, samples.size / 2)
+        for (d in 0..maxSearch) {
+            val r = clamped + d
+            if (r in 1 until samples.size && samples[r - 1] <= 0f && samples[r] > 0f) return r
+            val l = clamped - d
+            if (l in 1 until samples.size && samples[l - 1] <= 0f && samples[l] > 0f) return l
+        }
+        return clamped
     }
 }

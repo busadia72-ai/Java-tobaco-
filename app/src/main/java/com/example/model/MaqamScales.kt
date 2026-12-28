@@ -123,6 +123,46 @@ object MaqamLibrary {
         centsOffsets = listOf(0f, 200f, 400f, 500f, 700f, 900f, 1100f),
         degreeLabels = listOf("DO", "RE", "MI", "FA", "SOL", "LA", "SI")
     )
+    val hijazKar = MaqamScale(
+        id = "hijaz_kar", nameEn = "Hijaz Kar", nameAr = "حجاز كار", origin = "Ottoman / Levantine",
+        centsOffsets = listOf(0f, 100f, 400f, 500f, 700f, 800f, 1100f),
+        degreeLabels = listOf("I", "♭II", "III", "IV", "V", "♭VI", "VII")
+    )
+    val nawaAthar = MaqamScale(
+        id = "nawa_athar", nameEn = "Nawa Athar", nameAr = "نوى أثر", origin = "Classical Arabic",
+        centsOffsets = listOf(0f, 200f, 300f, 600f, 700f, 800f, 1100f),
+        degreeLabels = listOf("I", "II", "♭III", "♯IV", "V", "♭VI", "VII")
+    )
+    val suznak = MaqamScale(
+        id = "suznak", nameEn = "Suznak", nameAr = "سوزناك", origin = "Rast + Hijaz",
+        centsOffsets = listOf(0f, 200f, 350f, 500f, 700f, 800f, 1100f),
+        degreeLabels = listOf("I", "II", "III½♭", "IV", "V", "♭VI", "VII")
+    )
+    val dorian = MaqamScale(
+        id = "dorian", nameEn = "Dorian", nameAr = "دوريان", origin = "Modal / Jazz",
+        centsOffsets = listOf(0f, 200f, 300f, 500f, 700f, 900f, 1000f),
+        degreeLabels = listOf("I", "II", "♭III", "IV", "V", "VI", "♭VII")
+    )
+    val lydian = MaqamScale(
+        id = "lydian", nameEn = "Lydian", nameAr = "ليديان", origin = "Cinema / Modal",
+        centsOffsets = listOf(0f, 200f, 400f, 600f, 700f, 900f, 1100f),
+        degreeLabels = listOf("I", "II", "III", "♯IV", "V", "VI", "VII")
+    )
+    val mixolydian = MaqamScale(
+        id = "mixolydian", nameEn = "Mixolydian", nameAr = "ميكسوليديان", origin = "Blues / Folk",
+        centsOffsets = listOf(0f, 200f, 400f, 500f, 700f, 900f, 1000f),
+        degreeLabels = listOf("I", "II", "III", "IV", "V", "VI", "♭VII")
+    )
+    val hirajoshi = MaqamScale(
+        id = "hirajoshi", nameEn = "Hirajoshi", nameAr = "هيراجوشي", origin = "Japanese / Koto",
+        centsOffsets = listOf(0f, 200f, 300f, 700f, 800f),
+        degreeLabels = listOf("I", "II", "♭III", "V", "♭VI")
+    )
+    val wholeTone = MaqamScale(
+        id = "whole_tone", nameEn = "Whole Tone", nameAr = "كلي النغمة", origin = "Dreamy / Ambient",
+        centsOffsets = listOf(0f, 200f, 400f, 600f, 800f, 1000f),
+        degreeLabels = listOf("I", "II", "III", "♯IV", "♯V", "♭VII")
+    )
     val chromatic = MaqamScale(
         id = "chromatic", nameEn = "12-TET", nameAr = "كروماتيك", origin = "Chromatic",
         centsOffsets = listOf(0f, 100f, 200f, 300f, 400f, 500f, 600f, 700f, 800f, 900f, 1000f, 1100f),
@@ -131,7 +171,8 @@ object MaqamLibrary {
 
     val all: List<MaqamScale> = listOf(
         rast, bayati, hijaz, sahli, ramlMaya, mazmoum, saba,
-        sikah, iraq, zidan, nikriz, nahawand, kurd, ajam, chromatic
+        sikah, iraq, zidan, hijazKar, nawaAthar, suznak, nikriz,
+        nahawand, kurd, ajam, dorian, lydian, mixolydian, hirajoshi, wholeTone, chromatic
     )
 
     val rootNoteLabels = listOf(
